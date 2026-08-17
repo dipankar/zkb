@@ -1,0 +1,97 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/zkb-core",
+    "crates/zkb-storage",
+    "crates/zkb-ops",
+    "crates/zkb-api",
+    "crates/zkb-server",
+    "crates/zkb-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+authors = ["Dipankar <dipankar@example.com>"]
+
+[workspace.dependencies]
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+async-trait = "0.1"
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+
+# Database
+rusqlite = { version = "0.32", features = ["bundled", "vtab", "functions"] }
+
+# Content hashing
+blake3 = "1"
+
+# HTTP server
+axum = { version = "0.8", features = ["macros"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace", "fs"] }
+
+# CLI
+clap = { version = "4", features = ["derive", "env", "wrap_help"] }
+dialoguer = "0.11"
+console = "0.15"
+indicatif = "0.17"
+
+# Parsing
+regex = "1"
+nom = "7"
+
+# Time
+chrono = { version = "0.4", features = ["serde"] }
+
+# IDs
+ulid = { version = "1", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+
+# Error handling
+thiserror = "2"
+anyhow = "1"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# Paths
+dirs = "6"
+
+# File patterns
+glob = "0.3"
+
+# MIME types
+mime_guess = "2"
+
+# Skill embedding
+rust-embed = "8"
+toml = "0.8"
+
+# Testing
+tempfile = "3"
+
+# Internal crates
+zkb-core = { path = "crates/zkb-core" }
+zkb-storage = { path = "crates/zkb-storage" }
+zkb-ops = { path = "crates/zkb-ops" }
+zkb-api = { path = "crates/zkb-api" }
+zkb-server = { path = "crates/zkb-server" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = "warn"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,84 @@
+site_name: zkb Documentation
+site_description: Zettelkasten Knowledge Base Manager - A fast, offline-first CLI for building interconnected knowledge bases
+site_url: https://user.github.io/zkb
+repo_url: https://github.com/user/zkb
+repo_name: user/zkb
+
+theme:
+  name: material
+  palette:
+    - scheme: slate
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+    - scheme: default
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+  features:
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - content.code.copy
+    - content.code.annotate
+    - search.highlight
+    - search.share
+  icon:
+    repo: fontawesome/brands/github
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - tables
+  - toc:
+      permalink: true
+
+plugins:
+  - search
+
+nav:
+  - Home: index.md
+  - Getting Started:
+    - Installation: getting-started/installation.md
+    - Quick Start: getting-started/quickstart.md
+    - Configuration: getting-started/configuration.md
+  - Concepts:
+    - Note Types: concepts/notes.md
+    - Links & Citations: concepts/links.md
+    - Tags: concepts/tags.md
+    - Research Workflow: concepts/research.md
+    - Storage Architecture: concepts/storage.md
+  - CLI Reference:
+    - Overview: cli/index.md
+    - note: cli/note.md
+    - search: cli/search.md
+    - graph: cli/graph.md
+    - tag: cli/tag.md
+    - template: cli/template.md
+    - attach: cli/attach.md
+    - research: cli/research.md
+    - serve & more: cli/server.md
+  - API Reference:
+    - Overview: api/index.md
+    - Notes API: api/notes.md
+    - Attachments API: api/attachments.md
+    - Research API: api/research.md
+  - Tutorials:
+    - Zettelkasten Method: tutorials/zettelkasten.md
+    - Research Papers: tutorials/research-workflow.md
+    - Daily Notes: tutorials/daily-notes.md
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/user/zkb

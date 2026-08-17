@@ -1,0 +1,24 @@
+[package]
+name = "zkb-core"
+description = "Core domain types and parsers for Zettelkasten Knowledge Base"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+chrono = { workspace = true }
+ulid = { workspace = true }
+blake3 = { workspace = true }
+regex = { workspace = true }
+nom = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

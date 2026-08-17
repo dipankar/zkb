@@ -1,0 +1,38 @@
+//! Storage error types
+
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum StorageError {
+    #[error("IO error: {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("Database error: {0}")]
+    Database(#[from] rusqlite::Error),
+
+    #[error("Content not found: {0}")]
+    ContentNotFound(String),
+
+    #[error("Note not found: {0}")]
+    NoteNotFound(String),
+
+    #[error("Duplicate slug: {0}")]
+    DuplicateSlug(String),
+
+    #[error("Invalid path: {0}")]
+    InvalidPath(String),
+
+    #[error("Migration error: {0}")]
+    Migration(String),
+
+    #[error("Serialization error: {0}")]
+    Serialization(#[from] serde_json::Error),
+
+    #[error("Vault not initialized")]
+    NotInitialized,
+
+    #[error("Vault already exists at {0}")]
+    AlreadyExists(String),
+}
+
+pub type StorageResult<T> = Result<T, StorageError>;
