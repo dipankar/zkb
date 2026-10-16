@@ -1,8 +1,8 @@
 site_name: zkb Documentation
 site_description: Zettelkasten Knowledge Base Manager - A fast, offline-first CLI for building interconnected knowledge bases
-site_url: https://user.github.io/zkb
-repo_url: https://github.com/user/zkb
-repo_name: user/zkb
+site_url: https://dipankarsarkar.github.io/zkb
+repo_url: https://github.com/dipankarsarkar/zkb
+repo_name: dipankarsarkar/zkb
 
 theme:
   name: material
@@ -67,7 +67,16 @@ nav:
     - template: cli/template.md
     - attach: cli/attach.md
     - research: cli/research.md
+    - tenant: cli/tenant.md
+    - health: cli/health.md
+    - synthesize: cli/synthesize.md
+    - backup: cli/backup.md
+    - promote: cli/promote.md
+    - metrics: cli/metrics.md
+    - retrieve: cli/retrieve.md
     - serve & more: cli/server.md
+  - MCP Server:
+    - Overview: cli/mcp.md
   - API Reference:
     - Overview: api/index.md
     - Notes API: api/notes.md
@@ -81,4 +90,4 @@ nav:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/user/zkb
+      link: https://github.com/dipankarsarkar/zkb

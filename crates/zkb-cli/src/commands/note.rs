@@ -23,17 +23,27 @@ pub fn run(vault: &Vault, action: NoteCommands, output: &Output) -> Result<()> {
             file,
             tag,
             note_type,
+            source_url,
+            source_authors,
+            parent: _parent,
             edit: _,
         } => {
             let content = get_content(content, stdin, file)?;
 
-            let note = service.create(CreateNoteRequest {
+            let authors = source_authors
+                .map(|s| zkb_core::SourceMetadata::parse_authors(&s))
+                .unwrap_or_default();
+
+            let result = service.create(CreateNoteRequest {
                 title,
                 content,
                 tags: tag,
                 note_type: note_type.parse().unwrap_or_default(),
+                source_url,
+                source_authors: authors,
                 ..Default::default()
             })?;
+            let note = result.note;
 
             if output.is_json() {
                 output.data(&serde_json::json!({
@@ -48,6 +58,10 @@ pub fn run(vault: &Vault, action: NoteCommands, output: &Output) -> Result<()> {
                     note.meta.title,
                     note.meta.slug
                 ));
+                // Show quality warnings
+                for w in &result.warnings {
+                    eprintln!("  {}: {}", w.severity().as_str(), w.message());
+                }
             }
         }
 

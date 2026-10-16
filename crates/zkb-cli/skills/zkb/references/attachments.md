@@ -6,13 +6,13 @@ Store and manage files attached to notes in your knowledge base.
 
 ```bash
 # Upload a file
-zkb attach upload paper.pdf
+zkb -T my-kb attach upload paper.pdf
 
 # Upload and link to a note
-zkb attach upload diagram.png --note my-note-slug
+zkb -T my-kb attach upload diagram.png --note my-note-slug
 
 # Specify MIME type (auto-detected if not specified)
-zkb attach upload data.bin --mime-type application/octet-stream
+zkb -T my-kb attach upload data.bin --mime-type application/octet-stream
 ```
 
 ### Supported Files
@@ -26,13 +26,13 @@ Any file type can be uploaded. Common uses:
 
 ```bash
 # List all attachments
-zkb attach list
+zkb -T my-kb attach list
 
 # Filter by note
-zkb attach list --note my-note-slug
+zkb -T my-kb attach list --note my-note-slug
 
 # Limit results
-zkb attach list --limit 20
+zkb -T my-kb attach list --limit 20
 ```
 
 ### List Output
@@ -47,24 +47,24 @@ Shows for each attachment:
 ## Downloading
 
 ```bash
-# Download to current directory
-zkb attach download <attachment-id>
+# Download to current directory (original filename)
+zkb -T my-kb attach download <attachment-id>
 
-# Download to specific path
-zkb attach download <attachment-id> --output ./downloads/
+# Download to specific destination
+zkb -T my-kb attach download <attachment-id> --dest ./downloads/
 
-# Download with original filename
-zkb attach download <attachment-id> --output ./paper.pdf
+# Download with custom filename
+zkb -T my-kb attach download <attachment-id> --dest ./paper.pdf
 ```
 
 ## Linking Attachments
 
 ```bash
 # Link existing attachment to a note
-zkb attach link <attachment-id> my-note-slug
+zkb -T my-kb attach link <attachment-id> my-note-slug
 
 # Unlink attachment from its note
-zkb attach unlink <attachment-id>
+zkb -T my-kb attach unlink <attachment-id>
 ```
 
 ### Link Behavior
@@ -76,27 +76,33 @@ zkb attach unlink <attachment-id>
 
 ```bash
 # Delete with confirmation prompt
-zkb attach delete <attachment-id>
+zkb -T my-kb attach delete <attachment-id>
 
 # Force delete (no confirmation)
-zkb attach delete <attachment-id> --force
+zkb -T my-kb attach delete <attachment-id> --force
 ```
 
 ## Storage Architecture
 
-Attachments are stored using content-addressed storage:
+Attachments are stored in a pack file alongside the SQLite database:
 
 ```
-.zkb/
-├── zkb.db              # Attachment metadata
-└── cas/                # Content-addressed storage
-    └── [blake3-hash]   # Actual file content
+~/.zkb/tenants/<tenant>/
+  .zkb/
+    zkb.db              # All metadata (notes, links, attachment records)
+    attachments.pack    # Binary pack file for attachment data
+    config.toml         # Vault configuration
 ```
 
-### Benefits
-- **Deduplication**: Identical files stored once
-- **Integrity**: BLAKE3 hash verifies content
-- **Efficiency**: Fast retrieval by hash
+### How It Works
+- **Pack file**: Append-only binary format for storing attachment data
+- **BLAKE3 hashing**: Each entry is content-addressed with a BLAKE3 hash
+- **Deduplication**: Identical files are stored once (same hash)
+- **Integrity**: Hashes verify content has not been corrupted
+- **Compaction**: Pack file can be compacted to reclaim space from deleted entries
+
+### Single-File Portability
+The entire knowledge base (notes, links, attachments) lives in two files: `zkb.db` (SQLite) and `attachments.pack`. This makes backup and migration straightforward.
 
 ## Referencing in Notes
 
@@ -117,24 +123,23 @@ Related files:
 ### Research Paper Workflow
 
 ```bash
-# 1. Upload the paper
-zkb attach upload paper.pdf
+# 1. Create a literature note with source metadata
+zkb -T my-kb note create "Paper: Machine Learning Ethics" --note-type literature \
+  --source-url "https://example.com/paper.pdf" \
+  --source-authors "Alice Smith"
 
-# 2. Create a source note
-zkb note create "Paper: Machine Learning Ethics" --type source
+# 2. Upload the paper and link to the note
+zkb -T my-kb attach upload paper.pdf --note paper-machine-learning-ethics
 
-# 3. Link attachment to note
-zkb attach link <paper-id> paper-machine-learning-ethics
-
-# 4. In the note, reference the attachment
+# 3. In the note, reference the attachment
 # "See attached PDF for full text"
 ```
 
 ### Image Documentation
 
 ```bash
-# Upload diagram
-zkb attach upload architecture.png --note system-design
+# Upload diagram linked to a note
+zkb -T my-kb attach upload architecture.png --note system-design
 
 # Reference in note
 # "See attached diagram for system architecture"
@@ -145,7 +150,7 @@ zkb attach upload architecture.png --note system-design
 ```bash
 # Upload multiple files
 for file in docs/*.pdf; do
-  zkb attach upload "$file"
+  zkb -T my-kb attach upload "$file"
 done
 ```
 
@@ -153,16 +158,16 @@ done
 
 ```bash
 # List as JSON
-zkb --output json attach list
+zkb -T my-kb -o json attach list
 
 # Upload returns attachment info as JSON
-zkb --output json attach upload file.pdf
+zkb -T my-kb -o json attach upload file.pdf
 ```
 
 ## Tips
 
 1. **Link Attachments**: Always link to relevant notes
 2. **Use Descriptive Filenames**: Helps with organization
-3. **Consider File Size**: Large files increase vault size
+3. **Consider File Size**: Large files increase pack file size
 4. **Regular Cleanup**: Delete unused attachments
-5. **Backup**: Include `.zkb/cas/` in backups
+5. **Backup**: The pack file is included in `zkb backup create`

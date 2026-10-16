@@ -6,16 +6,16 @@ zkb includes a built-in HTTP REST API server for integration with other tools an
 
 ```bash
 # Default: localhost:3847
-zkb serve
+zkb -T my-kb serve
 
 # Custom port
-zkb serve --port 8080
+zkb -T my-kb serve --port 8080
 
 # Bind to all interfaces (for network access)
-zkb serve --bind 0.0.0.0
+zkb -T my-kb serve --bind 0.0.0.0
 
 # Enable CORS for web clients
-zkb serve --cors
+zkb -T my-kb serve --cors
 ```
 
 ## Base URL
@@ -84,7 +84,9 @@ Content-Type: application/json
   "title": "Note Title",
   "content": "Note content with [[links]]",
   "note_type": "permanent",
-  "tags": ["tag1", "tag2"]
+  "tags": ["tag1", "tag2"],
+  "source_url": "https://example.com/paper",
+  "source_authors": ["Alice Smith"]
 }
 ```
 
@@ -106,6 +108,14 @@ GET /api/search?q=query&limit=10
 GET /api/search?q=query&title_only=true
 ```
 
+### Retrieve (Multi-hop Context)
+
+```
+GET /api/retrieve?q=query&limit=10
+```
+
+Returns search results expanded via link traversal for richer context.
+
 ### Stats
 
 ```
@@ -113,6 +123,28 @@ GET /api/stats
 ```
 
 Returns vault statistics.
+
+### Health Report
+
+```
+GET /api/health-report
+```
+
+Returns knowledge base quality score (0-100), orphan count, stale notes, and recommendations.
+
+### Metrics
+
+```
+POST /api/metrics/compute
+```
+
+Recomputes graph metrics (PageRank, degree centrality) for all notes.
+
+```
+GET /api/notes/{slug}/metrics
+```
+
+Returns computed metrics for a specific note.
 
 ### Attachments
 
@@ -175,6 +207,25 @@ GET /api/notes/{slug}/citing
 GET /api/research/pipeline
 ```
 
+### Synthesis
+
+#### Synthesis Agenda
+```
+GET /api/synthesize/agenda
+```
+
+Returns gaps, transitive connections, stale notes, and exploration opportunities.
+
+#### Semantic Gaps
+```
+GET /api/synthesize/gaps?min_tags=2
+```
+
+#### Random Walk
+```
+GET /api/synthesize/walk?steps=10&start=optional-slug
+```
+
 ## Example Requests
 
 ### Create a Note (curl)
@@ -209,8 +260,22 @@ curl -X PUT http://localhost:3847/api/notes/my-source/research-status \
 ```bash
 curl -X POST http://localhost:3847/api/attachments \
   -F "file=@paper.pdf" \
-  -F "note=my-source-note"
+  -F "note=my-literature-note"
 ```
+
+## MCP Server
+
+zkb also provides an MCP (Model Context Protocol) server for direct AI agent integration. See `mcp-server.md` for details.
+
+```bash
+# Start MCP server on stdio
+zkb mcp
+
+# With specific root directory
+zkb mcp --root ~/.zkb
+```
+
+The MCP server exposes the same operations as tools that AI agents (like Claude Desktop) can call directly, without going through the REST API.
 
 ## Integration Examples
 
@@ -261,3 +326,4 @@ const results = await fetch(`${BASE_URL}/search?q=JavaScript`).then(r => r.json(
 3. **JSON Responses**: All endpoints return JSON
 4. **Pagination**: Use `limit` and `offset` for large results
 5. **Error Handling**: Check `success` field in responses
+6. **MCP for AI**: Use `zkb mcp` for AI agent integration instead of REST

@@ -16,6 +16,8 @@ zkb-storage = { workspace = true }
 zkb-ops = { workspace = true }
 zkb-api = { workspace = true }
 zkb-server = { workspace = true }
+zkb-backup = { workspace = true }
+zkb-mcp = { workspace = true }
 clap = { workspace = true }
 tokio = { workspace = true }
 serde = { workspace = true }

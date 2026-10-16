@@ -126,11 +126,12 @@ pub fn run(vault: &Vault, action: TemplateCommands, output: &Output) -> Result<(
 
             // Create the note
             let note_service = NoteService::new(vault);
-            let note = note_service.create(CreateNoteRequest {
+            let result = note_service.create(CreateNoteRequest {
                 title: title.clone(),
                 content,
                 ..Default::default()
             })?;
+            let note = result.note;
 
             if output.is_json() {
                 output.data(&serde_json::json!({

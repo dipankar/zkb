@@ -7,20 +7,20 @@ Create reusable note templates with variable substitution for consistent note st
 ### List Templates
 
 ```bash
-zkb template list
+zkb -T my-kb template list
 ```
 
 ### Show Template Content
 
 ```bash
-zkb template show meeting-notes
+zkb -T my-kb template show meeting-notes
 ```
 
 ### Create Template
 
 ```bash
 # Inline content
-zkb template create research-note --content '---
+zkb -T my-kb template create research-note --content '---
 title: {{title}}
 type: literature
 tags: [research, {{topic}}]
@@ -40,16 +40,16 @@ tags: [research, {{topic}}]
 '
 
 # From stdin
-cat my-template.md | zkb template create my-template --stdin
+cat my-template.md | zkb -T my-kb template create my-template --stdin
 
 # With description
-zkb template create weekly-review --content '...' --description "Weekly review template"
+zkb -T my-kb template create weekly-review --content '...' --description "Weekly review template"
 ```
 
 ### Delete Template
 
 ```bash
-zkb template delete old-template
+zkb -T my-kb template delete old-template
 ```
 
 ## Template Syntax
@@ -77,10 +77,10 @@ Author: {{author}}
 
 ```bash
 # Basic usage
-zkb template apply meeting-notes "Project Sync Meeting"
+zkb -T my-kb template apply meeting-notes "Project Sync Meeting"
 
 # With variables
-zkb template apply meeting-notes "Project Sync" \
+zkb -T my-kb template apply meeting-notes "Project Sync" \
   --var "date=2026-02-21" \
   --var "attendees=Alice, Bob, Charlie" \
   --var "project=zkb"
@@ -168,13 +168,13 @@ tags: [meeting, {{project}}]
 
 ```
 
-### Project Hub
+### Structure Note (Index/MOC)
 
 ```markdown
 ---
-title: "{{project}} Hub"
-type: hub
-tags: [project, hub]
+title: "{{project}} Index"
+type: structure
+tags: [project, index]
 ---
 
 # {{project}}
@@ -238,6 +238,6 @@ tags: [weekly, review]
 ## JSON Output
 
 ```bash
-zkb --output json template list
-zkb --output json template show my-template
+zkb -T my-kb -o json template list
+zkb -T my-kb -o json template show my-template
 ```

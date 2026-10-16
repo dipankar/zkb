@@ -11,18 +11,24 @@ use crate::note::Slug;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum LinkType {
-    /// Regular wiki-link: [[target]]
+    /// General reference link: [[target]]
     #[default]
-    Wiki,
-    /// Citation link: [[^source]]
+    Reference,
+    /// Citation link to source: [[^source]]
     Citation,
+    /// Folgezettel continuation -- extends a thought thread
+    Continuation,
+    /// Link from a structure note to organized content
+    Structure,
 }
 
 impl LinkType {
     pub fn as_str(&self) -> &'static str {
         match self {
-            LinkType::Wiki => "wiki",
+            LinkType::Reference => "reference",
             LinkType::Citation => "citation",
+            LinkType::Continuation => "continuation",
+            LinkType::Structure => "structure",
         }
     }
 }
@@ -38,8 +44,10 @@ impl FromStr for LinkType {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().as_str() {
-            "wiki" => Ok(LinkType::Wiki),
+            "reference" => Ok(LinkType::Reference),
             "citation" => Ok(LinkType::Citation),
+            "continuation" => Ok(LinkType::Continuation),
+            "structure" => Ok(LinkType::Structure),
             _ => Err(()),
         }
     }
@@ -62,14 +70,14 @@ pub struct WikiLink {
 }
 
 impl WikiLink {
-    /// Create a new wiki-link
+    /// Create a new reference link
     pub fn new(target: impl Into<String>, line_number: u32) -> Self {
         Self {
             target_slug: Slug::from_title(&target.into()),
             display_text: None,
             line_number,
             context: None,
-            link_type: LinkType::Wiki,
+            link_type: LinkType::Reference,
         }
     }
 
@@ -107,9 +115,9 @@ impl WikiLink {
         self.link_type == LinkType::Citation
     }
 
-    /// Check if this is a wiki link
-    pub fn is_wiki(&self) -> bool {
-        self.link_type == LinkType::Wiki
+    /// Check if this is a reference link
+    pub fn is_reference(&self) -> bool {
+        self.link_type == LinkType::Reference
     }
 }
 

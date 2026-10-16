@@ -69,7 +69,7 @@ pub fn extract_wikilinks(content: &str) -> Vec<WikiLink> {
             let link_type = if is_citation {
                 LinkType::Citation
             } else {
-                LinkType::Wiki
+                LinkType::Reference
             };
 
             let mut link = WikiLink::new(target, line_num as u32 + 1)
@@ -96,10 +96,10 @@ pub fn extract_citations(content: &str) -> Vec<WikiLink> {
 }
 
 /// Extract only wiki-links (not citations) from content
-pub fn extract_wiki_links_only(content: &str) -> Vec<WikiLink> {
+pub fn extract_reference_links_only(content: &str) -> Vec<WikiLink> {
     extract_wikilinks(content)
         .into_iter()
-        .filter(|l| l.is_wiki())
+        .filter(|l| l.is_reference())
         .collect()
 }
 
@@ -238,7 +238,7 @@ mod tests {
         let links = extract_wikilinks(content);
 
         assert_eq!(links.len(), 2);
-        assert!(links[0].is_wiki());
+        assert!(links[0].is_reference());
         assert_eq!(links[0].target_slug.as_str(), "wiki-link");
         assert!(links[1].is_citation());
         assert_eq!(links[1].target_slug.as_str(), "citation");
@@ -254,12 +254,12 @@ mod tests {
     }
 
     #[test]
-    fn test_extract_wiki_links_only() {
+    fn test_extract_reference_links_only() {
         let content = "Has [[wiki1]] and [[^cite]] and [[wiki2]] links.";
-        let wiki_links = extract_wiki_links_only(content);
+        let wiki_links = extract_reference_links_only(content);
 
         assert_eq!(wiki_links.len(), 2);
-        assert!(wiki_links.iter().all(|l| l.is_wiki()));
+        assert!(wiki_links.iter().all(|l| l.is_reference()));
     }
 
     #[test]

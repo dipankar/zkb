@@ -14,8 +14,12 @@ pub struct AttachmentRecord {
     pub content_hash: String,
     pub mime_type: Option<String>,
     pub size_bytes: i64,
+    pub pack_offset: Option<i64>,
+    pub alt_text: Option<String>,
     pub created_at: String,
 }
+
+const ATT_COLUMNS: &str = "id, note_id, filename, content_hash, mime_type, size_bytes, pack_offset, alt_text, created_at";
 
 impl AttachmentRecord {
     fn from_row(row: &Row) -> rusqlite::Result<Self> {
@@ -26,7 +30,9 @@ impl AttachmentRecord {
             content_hash: row.get(3)?,
             mime_type: row.get(4)?,
             size_bytes: row.get(5)?,
-            created_at: row.get(6)?,
+            pack_offset: row.get(6)?,
+            alt_text: row.get(7)?,
+            created_at: row.get(8)?,
         })
     }
 }
@@ -44,10 +50,10 @@ impl<'a> Attachments<'a> {
     /// Insert a new attachment
     pub fn insert(&self, record: &AttachmentRecord) -> StorageResult<()> {
         self.conn.execute(
-            r#"
-            INSERT INTO attachments (id, note_id, filename, content_hash, mime_type, size_bytes, created_at)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-            "#,
+            &format!(
+                "INSERT INTO attachments ({}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                ATT_COLUMNS
+            ),
             params![
                 record.id,
                 record.note_id,
@@ -55,6 +61,8 @@ impl<'a> Attachments<'a> {
                 record.content_hash,
                 record.mime_type,
                 record.size_bytes,
+                record.pack_offset,
+                record.alt_text,
                 record.created_at,
             ],
         )?;
@@ -63,12 +71,8 @@ impl<'a> Attachments<'a> {
 
     /// Get attachment by ID
     pub fn get_by_id(&self, id: &str) -> StorageResult<Option<AttachmentRecord>> {
-        let result = self.conn.query_row(
-            "SELECT id, note_id, filename, content_hash, mime_type, size_bytes, created_at
-             FROM attachments WHERE id = ?1",
-            params![id],
-            AttachmentRecord::from_row,
-        );
+        let sql = format!("SELECT {} FROM attachments WHERE id = ?1", ATT_COLUMNS);
+        let result = self.conn.query_row(&sql, params![id], AttachmentRecord::from_row);
 
         match result {
             Ok(record) => Ok(Some(record)),
@@ -79,12 +83,8 @@ impl<'a> Attachments<'a> {
 
     /// Get attachment by content hash
     pub fn get_by_hash(&self, content_hash: &str) -> StorageResult<Option<AttachmentRecord>> {
-        let result = self.conn.query_row(
-            "SELECT id, note_id, filename, content_hash, mime_type, size_bytes, created_at
-             FROM attachments WHERE content_hash = ?1",
-            params![content_hash],
-            AttachmentRecord::from_row,
-        );
+        let sql = format!("SELECT {} FROM attachments WHERE content_hash = ?1", ATT_COLUMNS);
+        let result = self.conn.query_row(&sql, params![content_hash], AttachmentRecord::from_row);
 
         match result {
             Ok(record) => Ok(Some(record)),
@@ -95,11 +95,11 @@ impl<'a> Attachments<'a> {
 
     /// Get all attachments for a note
     pub fn get_for_note(&self, note_id: &str) -> StorageResult<Vec<AttachmentRecord>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, note_id, filename, content_hash, mime_type, size_bytes, created_at
-             FROM attachments WHERE note_id = ?1 ORDER BY created_at DESC",
-        )?;
-
+        let sql = format!(
+            "SELECT {} FROM attachments WHERE note_id = ?1 ORDER BY created_at DESC",
+            ATT_COLUMNS
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt.query_map(params![note_id], AttachmentRecord::from_row)?;
 
         let mut attachments = Vec::new();
@@ -111,11 +111,11 @@ impl<'a> Attachments<'a> {
 
     /// List all attachments
     pub fn list(&self, limit: usize, offset: usize) -> StorageResult<Vec<AttachmentRecord>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, note_id, filename, content_hash, mime_type, size_bytes, created_at
-             FROM attachments ORDER BY created_at DESC LIMIT ?1 OFFSET ?2",
-        )?;
-
+        let sql = format!(
+            "SELECT {} FROM attachments ORDER BY created_at DESC LIMIT ?1 OFFSET ?2",
+            ATT_COLUMNS
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt.query_map(params![limit as i64, offset as i64], AttachmentRecord::from_row)?;
 
         let mut attachments = Vec::new();
@@ -207,6 +207,8 @@ mod tests {
             content_hash: "abc123".to_string(),
             mime_type: Some("application/pdf".to_string()),
             size_bytes: 1024,
+            pack_offset: None,
+            alt_text: None,
             created_at: "2024-01-01T00:00:00Z".to_string(),
         };
 
@@ -228,12 +230,18 @@ mod tests {
             id: "note-1".to_string(),
             title: "Note 1".to_string(),
             slug: "note-1".to_string(),
+            content: "Test content".to_string(),
             content_hash: "hash1".to_string(),
             created_at: "2024-01-01T00:00:00Z".to_string(),
             updated_at: "2024-01-01T00:00:00Z".to_string(),
             note_type: "permanent".to_string(),
             source_path: None,
             metadata: None,
+            folgezettel_id: None,
+            source_url: None,
+            source_authors: None,
+            promoted_from: None,
+            promoted_at: None,
         }).unwrap();
 
         let attachments = db.attachments();
@@ -246,6 +254,8 @@ mod tests {
             content_hash: "abc123".to_string(),
             mime_type: Some("application/pdf".to_string()),
             size_bytes: 1024,
+            pack_offset: None,
+            alt_text: None,
             created_at: "2024-01-01T00:00:00Z".to_string(),
         }).unwrap();
 
@@ -262,12 +272,18 @@ mod tests {
             id: "note-1".to_string(),
             title: "Note 1".to_string(),
             slug: "note-1".to_string(),
+            content: "Test content".to_string(),
             content_hash: "hash1".to_string(),
             created_at: "2024-01-01T00:00:00Z".to_string(),
             updated_at: "2024-01-01T00:00:00Z".to_string(),
             note_type: "permanent".to_string(),
             source_path: None,
             metadata: None,
+            folgezettel_id: None,
+            source_url: None,
+            source_authors: None,
+            promoted_from: None,
+            promoted_at: None,
         }).unwrap();
 
         let attachments = db.attachments();
@@ -279,6 +295,8 @@ mod tests {
             content_hash: "abc123".to_string(),
             mime_type: None,
             size_bytes: 512,
+            pack_offset: None,
+            alt_text: None,
             created_at: "2024-01-01T00:00:00Z".to_string(),
         }).unwrap();
 
@@ -309,6 +327,8 @@ mod tests {
             content_hash: "abc123".to_string(),
             mime_type: None,
             size_bytes: 512,
+            pack_offset: None,
+            alt_text: None,
             created_at: "2024-01-01T00:00:00Z".to_string(),
         }).unwrap();
 

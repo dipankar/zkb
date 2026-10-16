@@ -290,7 +290,7 @@ List notes filtered by research status.
       "id": "01HXYZ123456789ABCDEF",
       "title": "Smith 2024",
       "slug": "smith2024",
-      "note_type": "source",
+      "note_type": "literature",
       "tags": ["research"],
       "created_at": "2024-01-15T10:30:00Z",
       "updated_at": "2024-01-15T14:45:00Z"
@@ -377,7 +377,7 @@ curl -X POST http://localhost:3847/api/notes \
   -d '{
     "title": "Smith 2024",
     "content": "# Smith 2024\n\nPaper on knowledge graphs.",
-    "note_type": "source"
+    "note_type": "literature"
   }'
 ```
 

@@ -150,14 +150,15 @@ async fn create_note(
         })
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
+    let created = note.note;
     Ok(Json(ApiResponse::success(NoteListItem {
-        id: note.meta.id.to_string(),
-        title: note.meta.title,
-        slug: note.meta.slug.to_string(),
-        note_type: note.meta.note_type.to_string(),
-        tags: note.tags,
-        created_at: note.meta.created_at.to_rfc3339(),
-        updated_at: note.meta.updated_at.to_rfc3339(),
+        id: created.meta.id.to_string(),
+        title: created.meta.title,
+        slug: created.meta.slug.to_string(),
+        note_type: created.meta.note_type.to_string(),
+        tags: created.tags,
+        created_at: created.meta.created_at.to_rfc3339(),
+        updated_at: created.meta.updated_at.to_rfc3339(),
     })))
 }
 

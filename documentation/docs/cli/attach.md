@@ -1,32 +1,30 @@
 # attach
 
-Attachment management for files associated with notes.
+Attachment management for files stored in pack files alongside your knowledge base.
 
 ## Synopsis
 
 ```bash
-zkb attach <SUBCOMMAND>
+zkb -T <tenant> attach <SUBCOMMAND>
 ```
 
 ## Subcommands
 
-- [upload](#upload) - Upload a file
+- [upload](#upload) - Upload a file to the pack
 - [download](#download) - Download an attachment
 - [list](#list) - List attachments
-- [link](#link) - Link attachment to a note
-- [unlink](#unlink) - Remove attachment-note link
 - [delete](#delete) - Delete an attachment
 
 ---
 
 ## upload
 
-Upload a file as an attachment.
+Upload a file as an attachment into the pack file.
 
 ### Synopsis
 
 ```bash
-zkb attach upload <FILE> [OPTIONS]
+zkb -T <tenant> attach upload <FILE> [OPTIONS]
 ```
 
 ### Arguments
@@ -46,13 +44,13 @@ zkb attach upload <FILE> [OPTIONS]
 
 ```bash
 # Upload a file
-zkb attach upload paper.pdf
+zkb -T my-kb attach upload paper.pdf
 
 # Upload and link to a note
-zkb attach upload diagram.png --note my-note
+zkb -T my-kb attach upload diagram.png --note my-note
 
 # Specify MIME type
-zkb attach upload data.bin --mime-type application/octet-stream
+zkb -T my-kb attach upload data.bin --mime-type application/octet-stream
 ```
 
 ### Output
@@ -67,7 +65,7 @@ MIME: application/pdf
 ### JSON Output
 
 ```bash
-zkb --output json attach upload paper.pdf
+zkb -T my-kb --output json attach upload paper.pdf
 ```
 
 ```json
@@ -84,16 +82,19 @@ zkb --output json attach upload paper.pdf
 }
 ```
 
+!!! note
+    Files are stored inside a pack file, not as loose files on disk. This keeps the vault self-contained and portable.
+
 ---
 
 ## download
 
-Download an attachment to local filesystem.
+Download an attachment from the pack file to local filesystem.
 
 ### Synopsis
 
 ```bash
-zkb attach download <ID> [OPTIONS]
+zkb -T <tenant> attach download <ID> [OPTIONS]
 ```
 
 ### Arguments
@@ -106,37 +107,37 @@ zkb attach download <ID> [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `-o, --output <PATH>` | Output path (defaults to original filename in current directory) |
+| `--dest <PATH>` | Destination path (defaults to original filename in current directory) |
 
 ### Examples
 
 ```bash
 # Download to current directory
-zkb attach download 01HXYZ...
+zkb -T my-kb attach download 01HXYZ...
 
-# Download to specific path
-zkb attach download 01HXYZ... --output ./downloads/
+# Download to specific directory
+zkb -T my-kb attach download 01HXYZ... --dest ./downloads/
 
 # Download with new name
-zkb attach download 01HXYZ... --output ./my-paper.pdf
+zkb -T my-kb attach download 01HXYZ... --dest ./my-paper.pdf
 ```
 
 ### Output
 
 ```
-Downloaded: paper.pdf → ./paper.pdf
+Downloaded: paper.pdf -> ./paper.pdf
 ```
 
 ---
 
 ## list
 
-List all attachments.
+List all attachments in the pack file.
 
 ### Synopsis
 
 ```bash
-zkb attach list [OPTIONS]
+zkb -T <tenant> attach list [OPTIONS]
 ```
 
 ### Options
@@ -150,13 +151,13 @@ zkb attach list [OPTIONS]
 
 ```bash
 # List all attachments
-zkb attach list
+zkb -T my-kb attach list
 
 # Filter by note
-zkb attach list --note my-note
+zkb -T my-kb attach list --note my-note
 
 # Limit results
-zkb attach list --limit 10
+zkb -T my-kb attach list --limit 10
 ```
 
 ### Output
@@ -171,7 +172,7 @@ ID                           FILENAME             SIZE       MIME              N
 ### JSON Output
 
 ```bash
-zkb --output json attach list
+zkb -T my-kb --output json attach list
 ```
 
 ```json
@@ -192,78 +193,14 @@ zkb --output json attach list
 
 ---
 
-## link
-
-Link an existing attachment to a note.
-
-### Synopsis
-
-```bash
-zkb attach link <ID> <NOTE>
-```
-
-### Arguments
-
-| Argument | Description |
-|----------|-------------|
-| `<ID>` | Attachment ID |
-| `<NOTE>` | Note slug or ID |
-
-### Examples
-
-```bash
-zkb attach link 01HXYZ... my-note
-```
-
-### Output
-
-```
-Linked attachment "paper.pdf" to note "my-note"
-```
-
----
-
-## unlink
-
-Remove the link between an attachment and its note.
-
-### Synopsis
-
-```bash
-zkb attach unlink <ID>
-```
-
-### Arguments
-
-| Argument | Description |
-|----------|-------------|
-| `<ID>` | Attachment ID |
-
-### Examples
-
-```bash
-zkb attach unlink 01HXYZ...
-```
-
-### Output
-
-```
-Unlinked attachment "paper.pdf" from its note
-```
-
-!!! note
-    This only removes the association. The attachment file is not deleted.
-
----
-
 ## delete
 
-Delete an attachment permanently.
+Delete an attachment permanently from the pack file.
 
 ### Synopsis
 
 ```bash
-zkb attach delete <ID> [OPTIONS]
+zkb -T <tenant> attach delete <ID> [OPTIONS]
 ```
 
 ### Arguments
@@ -282,14 +219,14 @@ zkb attach delete <ID> [OPTIONS]
 
 ```bash
 # Delete with confirmation
-zkb attach delete 01HXYZ...
+zkb -T my-kb attach delete 01HXYZ...
 
 # Delete without confirmation
-zkb attach delete 01HXYZ... --force
+zkb -T my-kb attach delete 01HXYZ... --force
 ```
 
 !!! warning
-    Deleted attachments cannot be recovered. The file is permanently removed from the vault.
+    Deleted attachments cannot be recovered. The file is permanently removed from the pack file.
 
 ---
 
@@ -305,18 +242,17 @@ Or as a link: [Download PDF](attachment:01HXYZ...)
 
 ---
 
-## Storage Location
+## Storage
 
-Attachments are stored in:
+Attachments are stored inside a pack file within the vault. This provides several benefits:
 
-```
-.zkb/attachments/<id>/<original-filename>
-```
-
-The original filename is preserved for reference.
+- **Portability** - The entire vault (notes + attachments) is self-contained
+- **Integrity** - Pack files include checksums for data integrity
+- **Efficiency** - Reduced filesystem overhead compared to loose files
 
 ---
 
 ## See Also
 
 - [note](note.md) - Note operations
+- [backup](backup.md) - Backup and restore the vault including attachments

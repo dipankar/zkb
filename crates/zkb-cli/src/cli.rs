@@ -10,9 +10,13 @@ use clap::{Parser, Subcommand, ValueEnum};
 #[command(version)]
 #[command(propagate_version = true)]
 pub struct Cli {
-    /// Path to the knowledge base vault
-    #[arg(short, long, env = "ZKB_VAULT", global = true)]
-    pub vault: Option<PathBuf>,
+    /// Tenant name (knowledge base, resolves via registry at ~/.zkb/)
+    #[arg(short = 'T', long, env = "ZKB_TENANT", global = true)]
+    pub tenant: Option<String>,
+
+    /// Root directory for tenant registry
+    #[arg(long, env = "ZKB_ROOT", global = true)]
+    pub root: Option<PathBuf>,
 
     /// Output format
     #[arg(short, long, default_value = "human", global = true)]
@@ -39,10 +43,6 @@ pub enum Commands {
     Init {
         /// Path for the new vault (defaults to current directory)
         path: Option<PathBuf>,
-
-        /// Create readable markdown files alongside CAS
-        #[arg(long)]
-        with_files: bool,
     },
 
     /// Note operations
@@ -160,6 +160,173 @@ pub enum Commands {
         #[command(subcommand)]
         action: SkillCommands,
     },
+
+    /// Knowledge base health report
+    Health {
+        /// Show only the score (0-100)
+        #[arg(long)]
+        score_only: bool,
+    },
+
+    /// Synthesis and discovery operations
+    Synthesize {
+        #[command(subcommand)]
+        action: SynthesizeCommands,
+    },
+
+    /// Multi-hop context retrieval
+    Retrieve {
+        /// Search query
+        query: String,
+
+        /// Maximum notes to retrieve
+        #[arg(short, long, default_value = "10")]
+        limit: usize,
+    },
+
+    /// Promote a note to a higher type
+    Promote {
+        /// Note slug or ID
+        note: String,
+
+        /// Target note type (permanent, literature)
+        #[arg(long)]
+        to: String,
+
+        /// Reason for promotion
+        #[arg(long)]
+        context: Option<String>,
+
+        /// Discard a fleeting note instead of promoting
+        #[arg(long)]
+        discard: bool,
+    },
+
+    /// Compute and show graph metrics
+    Metrics {
+        #[command(subcommand)]
+        action: MetricsCommands,
+    },
+
+    /// Tenant (knowledge base) management
+    Tenant {
+        #[command(subcommand)]
+        action: TenantCommands,
+    },
+
+    /// Start MCP server (stdio transport for AI agent integration)
+    Mcp {
+        /// Root directory for tenant registry (default: ~/.zkb/)
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
+
+    /// Backup and restore operations (requires --tenant)
+    Backup {
+        #[command(subcommand)]
+        action: BackupCommands,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum BackupCommands {
+    /// Create a backup to S3-compatible storage
+    Create {
+        /// S3 bucket name
+        #[arg(long)]
+        s3_bucket: String,
+
+        /// S3 endpoint URL (for MinIO, Backblaze, etc.)
+        #[arg(long)]
+        s3_endpoint: Option<String>,
+
+        /// S3 key prefix
+        #[arg(long)]
+        s3_prefix: Option<String>,
+
+        /// S3 region
+        #[arg(long)]
+        s3_region: Option<String>,
+    },
+
+    /// Restore from S3-compatible storage
+    Restore {
+        /// S3 URL: s3://bucket/path/to/backup.db.zst
+        #[arg(long)]
+        from: String,
+
+        /// S3 endpoint URL
+        #[arg(long)]
+        s3_endpoint: Option<String>,
+
+        /// S3 region
+        #[arg(long)]
+        s3_region: Option<String>,
+    },
+
+    /// List available backups
+    List {
+        /// S3 bucket name
+        #[arg(long)]
+        s3_bucket: String,
+
+        /// S3 endpoint URL
+        #[arg(long)]
+        s3_endpoint: Option<String>,
+
+        /// S3 key prefix
+        #[arg(long)]
+        s3_prefix: Option<String>,
+
+        /// S3 region
+        #[arg(long)]
+        s3_region: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum SynthesizeCommands {
+    /// Find notes sharing tags but not linked
+    Gaps {
+        /// Minimum shared tags to suggest connection
+        #[arg(long, default_value = "2")]
+        min_tags: u32,
+    },
+
+    /// Find transitive connection opportunities (A->B->C but not A->C)
+    Transitive,
+
+    /// Random walk exploration for serendipitous discovery
+    Walk {
+        /// Starting note slug (random if not specified)
+        #[arg(long)]
+        start: Option<String>,
+
+        /// Number of steps
+        #[arg(long, default_value = "10")]
+        steps: u32,
+    },
+
+    /// Tag co-occurrence analysis
+    Tags,
+
+    /// Full synthesis agenda for agent consumption
+    Agenda,
+
+    /// Find dangling references (ideas to explore)
+    Explore,
+}
+
+#[derive(Subcommand)]
+pub enum MetricsCommands {
+    /// Recompute all graph metrics (PageRank, degree, etc.)
+    Compute,
+
+    /// Show metrics for a specific note
+    Show {
+        /// Note slug or ID
+        note: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -185,9 +352,21 @@ pub enum NoteCommands {
         #[arg(short, long)]
         tag: Vec<String>,
 
-        /// Note type (permanent, fleeting, literature, hub)
+        /// Note type (permanent, fleeting, literature, structure)
         #[arg(long, default_value = "permanent")]
         note_type: String,
+
+        /// Source URL (for literature notes)
+        #[arg(long)]
+        source_url: Option<String>,
+
+        /// Source authors (comma-separated, for literature notes)
+        #[arg(long)]
+        source_authors: Option<String>,
+
+        /// Folgezettel parent ID (auto-assigns child ID)
+        #[arg(long)]
+        parent: Option<String>,
 
         /// Open in editor after creation
         #[arg(short, long)]
@@ -414,9 +593,9 @@ pub enum AttachCommands {
         /// Attachment ID
         id: String,
 
-        /// Output path (defaults to original filename)
+        /// Destination path (defaults to original filename)
         #[arg(short, long)]
-        output: Option<PathBuf>,
+        dest: Option<PathBuf>,
     },
 
     /// List attachments
@@ -562,5 +741,37 @@ pub enum SkillCommands {
     Export {
         /// Output directory
         output: PathBuf,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum TenantCommands {
+    /// Create a new tenant (knowledge base)
+    Create {
+        /// Tenant name (lowercase alphanumeric + hyphens)
+        name: String,
+
+        /// Description
+        #[arg(long)]
+        description: Option<String>,
+    },
+
+    /// List all tenants
+    List,
+
+    /// Show tenant details
+    Info {
+        /// Tenant name
+        name: String,
+    },
+
+    /// Delete a tenant
+    Delete {
+        /// Tenant name
+        name: String,
+
+        /// Also delete vault data
+        #[arg(long)]
+        force: bool,
     },
 }

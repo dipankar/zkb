@@ -5,7 +5,7 @@ Tag management commands.
 ## Synopsis
 
 ```bash
-zkb tag <SUBCOMMAND>
+zkb -T <tenant> tag <SUBCOMMAND>
 ```
 
 ## Subcommands
@@ -24,7 +24,7 @@ List all tags in the vault with usage counts.
 ### Synopsis
 
 ```bash
-zkb tag list [OPTIONS]
+zkb -T <tenant> tag list [OPTIONS]
 ```
 
 ### Options
@@ -37,10 +37,10 @@ zkb tag list [OPTIONS]
 
 ```bash
 # List alphabetically
-zkb tag list
+zkb -T my-kb tag list
 
 # Sort by count
-zkb tag list --by-count
+zkb -T my-kb tag list --by-count
 ```
 
 ### Output
@@ -57,7 +57,7 @@ project-alpha       5
 ### JSON Output
 
 ```bash
-zkb --output json tag list
+zkb -T my-kb --output json tag list
 ```
 
 ```json
@@ -80,7 +80,7 @@ Show all notes with a specific tag.
 ### Synopsis
 
 ```bash
-zkb tag notes <TAG>
+zkb -T <tenant> tag notes <TAG>
 ```
 
 ### Arguments
@@ -93,7 +93,7 @@ zkb tag notes <TAG>
 
 ```bash
 # Find notes with a tag
-zkb tag notes productivity
+zkb -T my-kb tag notes productivity
 ```
 
 ### Output
@@ -111,7 +111,7 @@ Notes tagged "productivity":
 ### JSON Output
 
 ```bash
-zkb --output json tag notes productivity
+zkb -T my-kb --output json tag notes productivity
 ```
 
 ```json
@@ -138,7 +138,7 @@ Rename a tag across all notes.
 ### Synopsis
 
 ```bash
-zkb tag rename <OLD> <NEW>
+zkb -T <tenant> tag rename <OLD> <NEW>
 ```
 
 ### Arguments
@@ -152,10 +152,10 @@ zkb tag rename <OLD> <NEW>
 
 ```bash
 # Rename a tag
-zkb tag rename old-name new-name
+zkb -T my-kb tag rename old-name new-name
 
 # Standardize naming
-zkb tag rename ProjectAlpha project-alpha
+zkb -T my-kb tag rename ProjectAlpha project-alpha
 ```
 
 ### Output
@@ -176,7 +176,7 @@ Remove a tag from all notes.
 ### Synopsis
 
 ```bash
-zkb tag delete <TAG>
+zkb -T <tenant> tag delete <TAG>
 ```
 
 ### Arguments
@@ -189,7 +189,7 @@ zkb tag delete <TAG>
 
 ```bash
 # Delete a tag
-zkb tag delete obsolete-tag
+zkb -T my-kb tag delete obsolete-tag
 ```
 
 ### Output

@@ -33,6 +33,15 @@ pub enum StorageError {
 
     #[error("Vault already exists at {0}")]
     AlreadyExists(String),
+
+    #[error("Tenant not found: {0}")]
+    TenantNotFound(String),
+
+    #[error("Tenant already exists: {0}")]
+    TenantAlreadyExists(String),
+
+    #[error("Invalid tenant name: {0}")]
+    InvalidTenantName(String),
 }
 
 pub type StorageResult<T> = Result<T, StorageError>;

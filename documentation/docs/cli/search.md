@@ -5,7 +5,7 @@ Full-text search across your knowledge base.
 ## Synopsis
 
 ```bash
-zkb search <QUERY> [OPTIONS]
+zkb -T <tenant> search <QUERY> [OPTIONS]
 ```
 
 ## Arguments
@@ -30,31 +30,31 @@ zkb uses SQLite FTS5 for full-text search.
 
 ```bash
 # Simple word search
-zkb search "zettelkasten"
+zkb -T my-kb search "zettelkasten"
 
 # Multiple words (AND by default)
-zkb search "knowledge management"
+zkb -T my-kb search "knowledge management"
 ```
 
 ### Phrase Search
 
 ```bash
 # Exact phrase
-zkb search '"atomic notes"'
+zkb -T my-kb search '"atomic notes"'
 ```
 
 ### Title-Only Search
 
 ```bash
 # Search titles only
-zkb search --title-only "zettelkasten"
+zkb -T my-kb search --title-only "zettelkasten"
 ```
 
 ### With Tag Filter
 
 ```bash
 # Search within tagged notes
-zkb search --tag productivity "time management"
+zkb -T my-kb search --tag productivity "time management"
 ```
 
 ## Output
@@ -65,7 +65,7 @@ zkb search --tag productivity "time management"
 Search results for "zettelkasten":
 
 Score  Slug                      Title
-─────  ────                      ─────
+-----  ----                      -----
  0.95  what-is-zettelkasten      What is Zettelkasten
  0.87  zettelkasten-workflow     My Zettelkasten Workflow
  0.72  smart-notes-review        Smart Notes Review
@@ -76,7 +76,7 @@ Score  Slug                      Title
 ### JSON Format
 
 ```bash
-zkb --output json search "zettelkasten"
+zkb -T my-kb --output json search "zettelkasten"
 ```
 
 ```json
@@ -103,19 +103,19 @@ zkb --output json search "zettelkasten"
 
 ```bash
 # Basic search
-zkb search "note taking"
+zkb -T my-kb search "note taking"
 
 # Limit results
-zkb search --limit 5 "productivity"
+zkb -T my-kb search --limit 5 "productivity"
 
 # Search titles only
-zkb search --title-only "meeting"
+zkb -T my-kb search --title-only "meeting"
 
 # Filter by tag
-zkb search --tag 2024 "project"
+zkb -T my-kb search --tag 2024 "project"
 
 # JSON output for scripting
-zkb --output json search "query" | jq '.data[].slug'
+zkb -T my-kb --output json search "query" | jq '.data[].slug'
 ```
 
 ---
@@ -127,7 +127,7 @@ Show notes that link to a specific note.
 ## Synopsis
 
 ```bash
-zkb backlinks <NOTE> [OPTIONS]
+zkb -T <tenant> backlinks <NOTE> [OPTIONS]
 ```
 
 ## Arguments
@@ -147,7 +147,7 @@ zkb backlinks <NOTE> [OPTIONS]
 ### Without Context
 
 ```bash
-zkb backlinks my-note
+zkb -T my-kb backlinks my-note
 ```
 
 ```
@@ -160,7 +160,7 @@ Backlinks to "my-note":
 ### With Context
 
 ```bash
-zkb backlinks my-note --with-context
+zkb -T my-kb backlinks my-note --with-context
 ```
 
 ```
@@ -176,7 +176,7 @@ From: another-note (Another Note Title)
 ## JSON Output
 
 ```bash
-zkb --output json backlinks my-note --with-context
+zkb -T my-kb --output json backlinks my-note --with-context
 ```
 
 ```json
@@ -197,13 +197,13 @@ zkb --output json backlinks my-note --with-context
 
 ```bash
 # Simple backlinks list
-zkb backlinks zettelkasten-method
+zkb -T my-kb backlinks zettelkasten-method
 
 # With context
-zkb backlinks zettelkasten-method --with-context
+zkb -T my-kb backlinks zettelkasten-method --with-context
 
 # JSON for scripting
-zkb --output json backlinks my-note | jq '.data | length'
+zkb -T my-kb --output json backlinks my-note | jq '.data | length'
 ```
 
 ## Use Cases
@@ -213,23 +213,23 @@ zkb --output json backlinks my-note | jq '.data | length'
 See what notes reference a concept:
 
 ```bash
-zkb backlinks atomic-notes
+zkb -T my-kb backlinks atomic-notes
 ```
 
 ### Track Source Usage
 
-For source notes, see which literature notes cite it:
+For literature notes, see which notes cite it:
 
 ```bash
-zkb backlinks smith2024
+zkb -T my-kb backlinks smith2024
 ```
 
-### Identify Hub Notes
+### Identify Structure Notes
 
-Notes with many backlinks may be good hub candidates:
+Notes with many backlinks may be good structure note candidates:
 
 ```bash
-zkb --output json backlinks popular-note | jq '.data | length'
+zkb -T my-kb --output json backlinks popular-note | jq '.data | length'
 ```
 
 ---
@@ -238,3 +238,4 @@ zkb --output json backlinks popular-note | jq '.data | length'
 
 - [graph neighbors](graph.md#neighbors) - Graph-based exploration
 - [research citing](research.md#citing) - Citation-specific backlinks
+- [retrieve](retrieve.md) - Retrieve notes by ID or slug

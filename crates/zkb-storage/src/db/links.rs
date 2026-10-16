@@ -277,24 +277,36 @@ mod tests {
             id: "note-1".to_string(),
             title: "Note 1".to_string(),
             slug: "note-1".to_string(),
+            content: "Test content".to_string(),
             content_hash: "hash1".to_string(),
             created_at: "2024-01-01T00:00:00Z".to_string(),
             updated_at: "2024-01-01T00:00:00Z".to_string(),
             note_type: "permanent".to_string(),
             source_path: None,
             metadata: None,
+            folgezettel_id: None,
+            source_url: None,
+            source_authors: None,
+            promoted_from: None,
+            promoted_at: None,
         }).unwrap();
 
         notes.insert(&NoteRecord {
             id: "note-2".to_string(),
             title: "Note 2".to_string(),
             slug: "note-2".to_string(),
+            content: "Test content".to_string(),
             content_hash: "hash2".to_string(),
             created_at: "2024-01-01T00:00:00Z".to_string(),
             updated_at: "2024-01-01T00:00:00Z".to_string(),
             note_type: "permanent".to_string(),
             source_path: None,
             metadata: None,
+            folgezettel_id: None,
+            source_url: None,
+            source_authors: None,
+            promoted_from: None,
+            promoted_at: None,
         }).unwrap();
 
         db

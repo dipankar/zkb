@@ -30,6 +30,9 @@ pub enum OpsError {
 
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
+
+    #[error("Database error: {0}")]
+    Database(#[from] rusqlite::Error),
 }
 
 pub type OpsResult<T> = Result<T, OpsError>;

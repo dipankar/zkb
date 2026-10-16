@@ -16,7 +16,7 @@ Daily notes serve multiple purposes:
 Create a template for daily notes:
 
 ```bash
-zkb template create daily --content "# {{title}}
+zkb -T my-kb template create daily --content "# {{title}}
 
 ## Morning
 
@@ -57,16 +57,16 @@ Use the `daily` command for quick access:
 
 ```bash
 # Today's note
-zkb daily --create --template daily
+zkb -T my-kb daily --create --template daily
 
 # Specific date
-zkb daily 2024-01-15 --create --template daily
+zkb -T my-kb daily 2024-01-15 --create --template daily
 ```
 
 Or create manually:
 
 ```bash
-zkb template apply daily "2024-01-15"
+zkb -T my-kb template apply daily "2024-01-15"
 ```
 
 ## Daily Workflow
@@ -77,10 +77,10 @@ Start your day by creating and filling the morning section:
 
 ```bash
 # Create today's note
-zkb daily --create --template daily
+zkb -T my-kb daily --create --template daily
 
 # Open in editor
-zkb note edit $(date +%Y-%m-%d)
+zkb -T my-kb note edit $(date +%Y-%m-%d)
 ```
 
 Fill in:
@@ -102,7 +102,7 @@ Today I will focus on: Deep work on the research paper
 Update your daily note as things happen:
 
 ```bash
-zkb note edit $(date +%Y-%m-%d)
+zkb -T my-kb note edit $(date +%Y-%m-%d)
 ```
 
 ```markdown
@@ -185,7 +185,7 @@ Track interactions:
 Create a template for weekly reviews:
 
 ```bash
-zkb template create weekly --content "# Week of {{start_date}}
+zkb -T my-kb template create weekly --content "# Week of {{start_date}}
 
 ## Summary
 
@@ -229,7 +229,7 @@ Daily notes:
 ## Monthly Reflection
 
 ```bash
-zkb template create monthly --content "# {{month}} {{year}} Review
+zkb -T my-kb template create monthly --content "# {{month}} {{year}} Review
 
 ## Accomplishments
 -
@@ -253,23 +253,23 @@ Find patterns across days:
 
 ```bash
 # Search all daily notes
-zkb search "meeting" --tag daily
+zkb -T my-kb search "meeting" --tag daily
 
 # Find notes mentioning a person
-zkb search "Alice" --tag daily
+zkb -T my-kb search "Alice" --tag daily
 
 # Find all reviews
-zkb search --tag weekly
-zkb search --tag monthly
+zkb -T my-kb search --tag weekly
+zkb -T my-kb search --tag monthly
 ```
 
-## Advanced: Daily Note Hub
+## Advanced: Daily Note Structure Note
 
-Create a hub for navigating daily notes:
+Create a structure note for navigating daily notes:
 
 ```bash
-zkb note create --title "Daily Notes" --type hub \
-  --content "# Daily Notes
+zkb -T my-kb note create "Daily Notes" --note-type structure \
+  -c "# Daily Notes
 
 ## Current
 - [[$(date +%Y-%m-%d)|Today]]
@@ -291,7 +291,7 @@ Common themes and insights from daily practice.
 ### Ideas
 -
 
-#hub #daily"
+#structure #daily"
 ```
 
 ## Processing Daily Notes
@@ -302,10 +302,10 @@ Daily notes often contain seeds for permanent notes:
 
 ```bash
 # Show yesterday's note
-zkb note show $(date -d yesterday +%Y-%m-%d)
+zkb -T my-kb note show $(date -d yesterday +%Y-%m-%d)
 
 # Or edit to process
-zkb note edit $(date -d yesterday +%Y-%m-%d)
+zkb -T my-kb note edit $(date -d yesterday +%Y-%m-%d)
 ```
 
 ### 2. Extract Permanent Insights
@@ -315,8 +315,8 @@ If you wrote something insightful, make it permanent:
 ```bash
 # From daily: "Realized atomic notes principle applies to code"
 
-zkb note create --title "Atomic Functions Principle" --type permanent \
-  --content "The [[atomic-notes-principle]] applies to code.
+zkb -T my-kb note create "Atomic Functions Principle" --note-type permanent \
+  -c "The [[atomic-notes-principle]] applies to code.
 
 Just as notes should capture one idea, functions should do one thing.
 
@@ -336,8 +336,8 @@ Turn meeting notes into tasks:
 
 ```bash
 # From daily meeting notes, create a dedicated note
-zkb note create --title "Project X Action Items" --type fleeting \
-  --content "From [[2024-01-15]] meeting:
+zkb -T my-kb note create "Project X Action Items" --note-type fleeting \
+  -c "From [[2024-01-15]] meeting:
 
 - [ ] Review requirements doc
 - [ ] Schedule follow-up with team

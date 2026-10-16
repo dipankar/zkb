@@ -1,261 +1,251 @@
-# zkb
+# zkb - Zettelkasten Knowledge Base
 
 ![Rust](https://img.shields.io/badge/rust-1.85+-orange.svg)
 ![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)
-![Build](https://img.shields.io/badge/build-passing-brightgreen.svg)
 
-> A fast, offline-first CLI for building interconnected knowledge bases using Zettelkasten methodology
+A strict Zettelkasten CLI built in Rust, designed for AI agents. Multi-tenant, MCP-native, with graph analytics, quality scoring, and S3 backup.
 
-## Features
+Follows the methodology from Kadavy's *Digital Zettelkasten* (2021) and Ahrens' *How to Take Smart Notes* (2017).
 
-- **6 Note Types** - Permanent, Fleeting, Literature, Hub, Analysis, and Source notes following Zettelkasten principles
-- **Wiki-Style Linking** - Connect notes with `[[slug]]` or `[[slug|display text]]` syntax
-- **Citation References** - Track sources with `[[^source]]` citation links
-- **Full-Text Search** - SQLite FTS5-powered search across all notes
-- **Research Workflow** - Track reading status: unread → reading → processed → verified
-- **Content-Addressed Storage** - BLAKE3 hashing ensures data integrity and deduplication
-- **Graph Analysis** - Find neighbors, paths, orphans, and broken links
-- **REST API Server** - HTTP API for building integrations and UIs
-- **JSON Output** - Scriptable output format for all commands
-- **Templates** - Create reusable note templates with variable substitution
-- **Attachments** - Store and link files to notes
-- **Daily Notes** - Quick daily journal entries
+## Architecture
+
+```
+~/.zkb/
+  tenants.db                          # tenant registry
+  vaults/
+    research/.zkb/
+      zkb.db                          # SQLite (notes, links, tags, metrics)
+      attachments.pack                # compact binary pack file
+    personal/.zkb/
+      zkb.db
+      attachments.pack
+```
+
+Each tenant is a fully isolated knowledge base with its own SQLite database and attachment storage. An MCP server exposes all operations as tools for AI agent integration.
 
 ## Quick Start
 
 ```bash
-# Initialize a new vault
-zkb init my-knowledge-base
-cd my-knowledge-base
-
-# Create your first note
-zkb note create --title "My First Note" --type permanent
-
-# Create a note with content
-zkb note create --title "Zettelkasten Method" --type permanent \
-  --content "The Zettelkasten is a personal tool for thinking and writing."
-
-# Link notes together using [[wiki-links]] in content
-zkb note create --title "Note Taking" --type permanent \
-  --content "See [[zettelkasten-method]] for the methodology."
-
-# Search your notes
-zkb search "zettelkasten"
-
-# View backlinks to a note
-zkb backlinks zettelkasten-method
-
-# Start the web server
-zkb serve
-```
-
-## Installation
-
-### Quick Install
-
-Requires Rust 1.85 or later.
-
-```bash
-git clone https://github.com/user/zkb.git
-cd zkb
-./install.sh
-```
-
-### Manual Build
-
-```bash
-git clone https://github.com/user/zkb.git
-cd zkb
-cargo build --release
-
-# Binary will be at target/release/zkb
-# Optionally install to PATH:
+# Install
 cargo install --path crates/zkb-cli
+
+# Create a knowledge base
+zkb tenant create research --description "AI research notes"
+
+# Create notes
+zkb -T research note create "Attention Mechanism" \
+  -c "Self-attention allows each position to attend to all positions [[transformer-architecture]]" \
+  --tag ai --tag nlp
+
+zkb -T research note create "Transformer Architecture" \
+  -c "Based on [[attention-mechanism]], introduced in Vaswani et al." \
+  --note-type literature \
+  --source-url "https://arxiv.org/abs/1706.03762" \
+  --source-authors "Vaswani, Shazeer, Parmar"
+
+# Check knowledge base quality
+zkb -T research health
+
+# Discover connections
+zkb -T research synthesize agenda
+
+# Multi-hop context retrieval
+zkb -T research retrieve "attention in transformers"
+
+# Start MCP server for AI agent integration
+zkb mcp
 ```
 
-### Install Script Options
+## Features
 
-```bash
-./install.sh --help           # Show help
-./install.sh --debug          # Build in debug mode (faster)
-./install.sh --install-dir ~/bin  # Custom install location
+| Feature | Description |
+|---------|-------------|
+| **Strict Zettelkasten** | 4 note types: permanent, fleeting, literature, structure |
+| **Multi-tenant** | Multiple isolated knowledge bases via `--tenant` |
+| **MCP Server** | 18 tools for AI agent integration (stdio transport) |
+| **Quality Scoring** | Health score (0-100) with 6 weighted metrics |
+| **Synthesis Engine** | Semantic gaps, transitive connections, random walk, tag co-occurrence |
+| **Multi-hop Retrieval** | FTS5 search + link expansion for context-aware retrieval |
+| **Graph Analytics** | PageRank, degree centrality, community detection |
+| **Promotion Workflow** | fleeting -> literature -> permanent with quality gates |
+| **Folgezettel** | Luhmann-style branching IDs for thought threads |
+| **S3 Backup** | Compressed backup/restore to any S3-compatible storage |
+| **Pack File Attachments** | Compact append-only binary format (no loose files, no BLOBs) |
+| **Full-text Search** | FTS5 with porter stemming and unicode support |
+| **Wiki-style Links** | `[[target]]`, `[[target\|display]]`, `[[^citation]]` |
+| **REST API** | Axum HTTP server with JSON responses |
+
+## Note Types
+
+| Type | Purpose | Rules |
+|------|---------|-------|
+| `permanent` | Atomic, self-contained ideas | Must link to other notes |
+| `fleeting` | Quick captures | Must be processed or discarded (3-day default) |
+| `literature` | Notes from sources | Must have source URL or authors |
+| `structure` | Maps of Content / indexes | Organizes clusters of permanent notes |
+
+## CLI Commands
+
+### Tenant Management
+```
+zkb tenant create <name>          # create knowledge base
+zkb tenant list                   # list all tenants
+zkb tenant info <name>            # show details
+zkb tenant delete <name> [--force]
 ```
 
-## Basic Usage
-
-### Note Management
-
-```bash
-# Create notes of different types
-zkb note create --title "Quick thought" --type fleeting
-zkb note create --title "Book Notes" --type literature
-zkb note create --title "Topic Index" --type hub
-
-# List all notes
-zkb note list
-
-# Show a specific note
-zkb note show my-note-slug
-
-# Edit a note (opens $EDITOR)
-zkb note edit my-note-slug
-
-# Delete a note
-zkb note delete my-note-slug
+### Note Operations
+```
+zkb -T <tenant> note create <title> -c <content> [--note-type <type>] [--tag <tag>]
+zkb -T <tenant> note show <slug>
+zkb -T <tenant> note edit <slug>
+zkb -T <tenant> note list [--note-type <type>] [--tag <tag>]
+zkb -T <tenant> note update <slug> [--title <new>] [--content <new>]
+zkb -T <tenant> note delete <slug>
 ```
 
-### Search and Discovery
-
-```bash
-# Full-text search
-zkb search "query terms"
-
-# Search titles only
-zkb search --title-only "query"
-
-# Search by tag
-zkb search --tag important "query"
-
-# Find backlinks to a note
-zkb backlinks my-note-slug --with-context
+### Quality & Synthesis
+```
+zkb -T <tenant> health                    # quality score + report
+zkb -T <tenant> health --score-only       # just 0-100
+zkb -T <tenant> synthesize agenda         # full discovery agenda
+zkb -T <tenant> synthesize gaps           # notes sharing tags but not linked
+zkb -T <tenant> synthesize transitive     # A->B->C but not A->C
+zkb -T <tenant> synthesize walk           # random walk exploration
+zkb -T <tenant> synthesize tags           # tag co-occurrence
+zkb -T <tenant> synthesize explore        # dangling references
 ```
 
-### Graph Operations
-
-```bash
-# Find neighboring notes
-zkb graph neighbors my-note-slug --depth 2
-
-# Find path between notes
-zkb graph path source-note target-note
-
-# Find orphaned notes
-zkb graph orphans
-
-# Find broken links
-zkb graph broken-links
-
-# Export graph as JSON
-zkb graph export --format json
+### Search & Retrieval
+```
+zkb -T <tenant> search <query>            # full-text search
+zkb -T <tenant> retrieve <query>          # multi-hop context retrieval
+zkb -T <tenant> backlinks <slug>          # incoming links
 ```
 
-### Tags
-
-```bash
-# List all tags
-zkb tag list
-
-# Find notes with a tag
-zkb tag notes important
-
-# Rename a tag
-zkb tag rename old-name new-name
+### Workflow
+```
+zkb -T <tenant> promote <slug> --to permanent    # promote note type
+zkb -T <tenant> promote <slug> --discard         # discard fleeting note
+zkb -T <tenant> metrics compute                  # PageRank + degree
+zkb -T <tenant> metrics show <slug>              # show note metrics
 ```
 
-### Templates
-
-```bash
-# List templates
-zkb template list
-
-# Create a template
-zkb template create meeting-notes
-
-# Apply a template
-zkb template apply meeting-notes --var "date=2024-01-15" --var "attendees=Alice, Bob"
+### Graph, Tags, Templates, Daily Notes
 ```
-
-### Research Workflow
-
-```bash
-# Set research status
-zkb research status my-source-note reading
-
-# View pipeline statistics
-zkb research pipeline
-
-# List notes by status
-zkb research list --status unread
-
-# Track citations
-zkb research citations my-note-slug
-zkb research citing my-source-slug
+zkb -T <tenant> graph neighbors <slug>
+zkb -T <tenant> graph path <from> <to>
+zkb -T <tenant> graph orphans
+zkb -T <tenant> tag list
+zkb -T <tenant> template apply <name> <title>
+zkb -T <tenant> daily [--create]
 ```
 
 ### Attachments
+```
+zkb -T <tenant> attach upload <file>
+zkb -T <tenant> attach download <id> --dest <path>
+zkb -T <tenant> attach list
+```
+
+### Backup & Restore
+```
+zkb -T <tenant> backup create --s3-bucket <bucket> [--s3-endpoint <url>]
+zkb -T <tenant> backup list --s3-bucket <bucket>
+zkb -T <tenant> backup restore --from s3://bucket/path
+```
+
+### Server
+```
+zkb -T <tenant> serve [--port 3847]       # HTTP REST API
+zkb mcp                                    # MCP server (stdio)
+```
+
+## MCP Server
+
+The MCP server exposes zkb as tools for AI agents via stdio transport.
+
+### Setup (Claude Desktop)
+
+```json
+{
+  "mcpServers": {
+    "zkb": {
+      "command": "zkb",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+### Available Tools
+
+| Tool | Description |
+|------|-------------|
+| `list_tenants` | List all knowledge bases |
+| `create_tenant` | Create a new knowledge base |
+| `create_note` | Create a note with quality warnings |
+| `get_note` | Get note with full content and links |
+| `update_note` | Update title, content, or tags |
+| `delete_note` | Delete a note |
+| `list_notes` | List with type/tag filtering |
+| `search` | Full-text search |
+| `retrieve_context` | Multi-hop context retrieval |
+| `health` | Quality score and health report |
+| `synthesize_agenda` | Full discovery agenda |
+| `synthesize_gaps` | Semantic gap suggestions |
+| `synthesize_walk` | Random walk exploration |
+| `promote` | Promote note type |
+| `backlinks` | Incoming links |
+| `metrics_compute` | PageRank + degree centrality |
+
+All tools (except `list_tenants`/`create_tenant`) take a `tenant` parameter.
+
+## Health Score
+
+The health score (0-100) measures knowledge base quality:
+
+| Weight | Metric | Description |
+|--------|--------|-------------|
+| 30% | Connectivity | % of notes reachable from structure notes |
+| 20% | Link density | Average links per note (target: 3-5) |
+| 15% | No orphans | % of notes with at least one link |
+| 15% | Processing | % of fleeting notes processed within threshold |
+| 10% | Sources | % of literature notes with source metadata |
+| 10% | Atomicity | % of notes within word limit |
+
+## Storage
+
+- **Notes & metadata**: SQLite database (`zkb.db`)
+- **Attachments**: Append-only pack file (`attachments.pack`) -- no loose files, no BLOBs
+- **Tenant registry**: Separate SQLite (`tenants.db`)
+
+## Crate Structure
+
+| Crate | Purpose |
+|-------|---------|
+| `zkb-core` | Domain types, parsers, quality rules, metric types |
+| `zkb-storage` | SQLite vault, TenantRegistry, PackFile |
+| `zkb-ops` | Business logic: CRUD, health, synthesis, promote, folgezettel |
+| `zkb-api` | Shared HTTP request/response types |
+| `zkb-server` | Axum REST API server |
+| `zkb-backup` | S3 backup/restore with zstd compression |
+| `zkb-mcp` | MCP server (18 tools via rmcp) |
+| `zkb-cli` | CLI binary |
+
+## Building
 
 ```bash
-# Upload a file
-zkb attach upload paper.pdf
+# Requirements: Rust 1.85+
+cargo build --release
 
-# Link attachment to a note
-zkb attach link <attachment-id> my-note-slug
+# Run tests (150+ tests)
+cargo test
 
-# Download an attachment
-zkb attach download <attachment-id> --output ./downloads/
+# Install
+cargo install --path crates/zkb-cli
 ```
-
-### Web Server
-
-```bash
-# Start server on default port 3847
-zkb serve
-
-# Custom port and binding
-zkb serve --port 8080 --bind 0.0.0.0
-
-# Enable CORS for web clients
-zkb serve --cors
-```
-
-### Output Formats
-
-```bash
-# JSON output for scripting
-zkb --output json note list
-
-# Default human-readable output
-zkb note list
-```
-
-## Documentation
-
-Full documentation is available in the `documentation/` directory:
-
-```bash
-cd documentation
-pip install mkdocs-material
-mkdocs serve
-# Visit http://localhost:8000
-```
-
-Or view the documentation online at [docs site URL].
-
-## Architecture
-
-zkb is built as a modular Rust workspace:
-
-```
-crates/
-├── zkb-core      # Note types, parsing, linking
-├── zkb-storage   # Vault, SQLite database, CAS
-├── zkb-ops       # Operations (create, update, search)
-├── zkb-api       # API types and request/response models
-├── zkb-server    # Axum HTTP server
-└── zkb-cli       # Command-line interface
-```
-
-**Key Technologies:**
-- **SQLite** with FTS5 for full-text search
-- **BLAKE3** for content-addressed storage
-- **Axum** for the HTTP server
-- **Clap** for CLI argument parsing
 
 ## License
 
-Licensed under either of:
-
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
-
-at your option.
+MIT OR Apache-2.0

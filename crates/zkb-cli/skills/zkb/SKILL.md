@@ -1,112 +1,126 @@
 ---
 name: zkb
-description: Zettelkasten Knowledge Base CLI for creating, linking, searching, and managing interconnected notes. Use when working with zkb vaults, creating notes, searching knowledge bases, managing research workflows, tracking citations, exploring note graphs, or interacting with the zkb REST API. Supports note types (permanent, fleeting, literature, hub, analysis, source), wiki-style linking, full-text search, templates, attachments, and research status tracking.
-version: 1.0.0
-tags: [zettelkasten, notes, knowledge-base, research, cli]
+description: Multi-tenant Zettelkasten Knowledge Base CLI. Use when creating/linking/searching notes, running synthesis queries, checking knowledge health, managing tenants, promoting notes, computing metrics, attaching files, or interacting via MCP server. Supports 4 note types (permanent, fleeting, literature, structure), typed links, Folgezettel addressing, multi-hop retrieval, and S3 backup.
+version: 2.0.0
+tags: [zettelkasten, notes, knowledge-base, cli, multi-tenant, mcp]
 ---
 
-# zkb - Zettelkasten Knowledge Base CLI
+# zkb - Multi-Tenant Zettelkasten Knowledge Base CLI
 
-zkb is a fast, offline-first CLI for building interconnected personal knowledge bases using the Zettelkasten methodology. It stores notes in a vault with SQLite metadata and content-addressed storage.
+zkb is a fast, offline-first CLI for building interconnected knowledge bases. It uses SQLite storage per tenant and pack files for attachments. Every data command requires a tenant via `-T <tenant>`.
 
 ## Quick Start
 
 ```bash
-# Initialize a new vault
-zkb init my-knowledge-base
-cd my-knowledge-base
+# Create a tenant
+zkb tenant create research
 
 # Create notes
-zkb note create "My First Note" --type permanent
-zkb note create "Quick Thought" --type fleeting --tag idea
+zkb -T research note create "Atomic Idea" --type permanent --tag cognition
+zkb -T research note create "Quick thought" --type fleeting
+zkb -T research note create "Paper Summary" --type literature --parent atomic-idea
 
-# Search and explore
-zkb search "keyword"
-zkb backlinks my-note-slug
-zkb graph neighbors my-note-slug
+# Check knowledge health
+zkb -T research health
 ```
 
 ## Core Concepts
 
-### Note Types
-- **permanent**: Core atomic ideas and insights
-- **fleeting**: Quick captures to process later
-- **literature**: Notes from external sources
-- **hub**: Index/Map of Content (MOC) notes
-- **analysis**: Structured thesis-evidence-conclusion
-- **source**: Primary source materials
+### Note Types (4 only)
 
-### Linking
-Use wiki-style links in note content:
-- `[[target-slug]]` - Link to note
-- `[[target-slug|Display Text]]` - Link with custom text
-- `[[^source-slug]]` - Citation reference
+| Type | Purpose |
+|------|---------|
+| **permanent** | Core atomic ideas and insights (highest quality) |
+| **fleeting** | Quick captures to triage later |
+| **literature** | Notes from external sources |
+| **structure** | Index / Map-of-Content notes that organize others |
 
-### Vault Structure
+### Link Types (4 only)
+
+| Type | Purpose |
+|------|---------|
+| **reference** | General connection (default) |
+| **citation** | Cites a source or literature note |
+| **continuation** | Extends a line of thought |
+| **structure** | Structural/organizational link |
+
+### Promotion Workflow
+
+Notes move up in quality: **fleeting** -> **literature** -> **permanent**. Promote with:
+
+```bash
+zkb -T <tenant> promote <slug> --to permanent
 ```
-my-vault/
-├── .zkb/
-│   ├── zkb.db           # SQLite metadata
-│   ├── config.toml      # Vault configuration
-│   └── cas/             # Content-addressed storage
-└── notes/               # Readable .md files (optional)
+
+### Folgezettel Addressing
+
+Use `--parent <slug>` when creating a note to place it as a child in the Folgezettel tree.
+
+## Command Reference
+
+| Command | Example | Purpose |
+|---------|---------|---------|
+| `tenant create` | `zkb tenant create lab` | Create a new tenant |
+| `note create` | `zkb -T t note create "Title" --type permanent` | Create a note |
+| `note edit` | `zkb -T t note edit <slug>` | Edit a note |
+| `note delete` | `zkb -T t note delete <slug>` | Delete a note |
+| `note list` | `zkb -T t note list` | List notes |
+| `note show` | `zkb -T t note show <slug>` | Show note content |
+| `link` | `zkb -T t link <from> <to> --type citation` | Create a link |
+| `search` | `zkb -T t search "query"` | Full-text search |
+| `retrieve` | `zkb -T t retrieve "query"` | Multi-hop retrieval |
+| `health` | `zkb -T t health` | Quality health score (0-100) |
+| `synthesize` | `zkb -T t synthesize agenda` | Synthesis engine |
+| `promote` | `zkb -T t promote <slug> --to permanent` | Promote note type |
+| `metrics compute` | `zkb -T t metrics compute` | Compute graph metrics |
+| `attach upload` | `zkb -T t attach upload <slug> <file>` | Upload attachment |
+| `attach download` | `zkb -T t attach download <slug> <name>` | Download attachment |
+| `attach list` | `zkb -T t attach list <slug>` | List attachments |
+| `backup create` | `zkb -T t backup create` | S3 backup |
+| `backup restore` | `zkb -T t backup restore <id>` | Restore from S3 |
+| `backup list` | `zkb -T t backup list` | List backups |
+| `mcp` | `zkb mcp` | Start MCP server |
+
+### Synthesize Sub-commands
+
+`zkb -T <tenant> synthesize <mode>` where mode is one of:
+
+- **agenda** - Generate an action agenda from notes
+- **gaps** - Find knowledge gaps
+- **transitive** - Discover transitive connections
+- **walk** - Random walk exploration
+- **tags** - Tag-based synthesis
+- **explore** - Open-ended exploration
+
+## MCP Server
+
+Start the MCP server (stdio transport, 18 tools):
+
+```bash
+zkb mcp
 ```
 
-## Command Overview
+Configure in your MCP client (e.g. Claude Desktop `claude_desktop_config.json`):
 
-| Command | Purpose |
-|---------|---------|
-| `note` | Create, edit, delete, list notes |
-| `search` | Full-text search |
-| `backlinks` | Find notes linking to a note |
-| `graph` | Explore note connections |
-| `tag` | Manage tags |
-| `template` | Create/apply templates |
-| `daily` | Daily notes |
-| `attach` | File attachments |
-| `research` | Research workflow tracking |
-| `serve` | Start REST API server |
+```json
+{
+  "mcpServers": {
+    "zkb": {
+      "command": "zkb",
+      "args": ["mcp"]
+    }
+  }
+}
+```
 
 ## Global Options
 
 ```bash
---vault <PATH>    # Path to vault (or ZKB_VAULT env var)
+-T <tenant>       # Tenant name (required for all data commands)
 --output json     # JSON output for scripting
 --verbose         # Debug logging
 ```
 
 ## Detailed References
 
-For comprehensive documentation on each feature area:
-
-- `references/note-operations.md` - Creating, editing, searching, linking notes
-- `references/research-workflow.md` - Research status tracking and citations
-- `references/graph-operations.md` - Exploring note connections and paths
-- `references/daily-notes.md` - Daily note workflow
-- `references/templates.md` - Note template creation and usage
-- `references/attachments.md` - File attachment management
-- `references/api-server.md` - REST API endpoints and usage
-
-## Common Workflows
-
-### Creating a New Note
-```bash
-zkb note create "Note Title" --type permanent --tag topic
-```
-
-### Finding Related Notes
-```bash
-zkb backlinks my-note        # What links TO this note
-zkb graph neighbors my-note  # All connected notes
-```
-
-### Research Workflow
-```bash
-zkb research status paper-title reading    # Mark as reading
-zkb research citations my-analysis         # Show what it cites
-```
-
-### Using Templates
-```bash
-zkb template apply meeting-notes "Project Sync" --var "date=2026-02-21"
-```
+See `references/` directory for comprehensive documentation on each feature area.

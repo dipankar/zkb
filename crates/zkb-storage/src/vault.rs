@@ -5,37 +5,43 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::cas::ContentStore;
 use crate::db::Database;
 use crate::error::{StorageError, StorageResult};
 
 /// Vault configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VaultConfig {
-    /// Whether to maintain readable markdown files alongside CAS
-    pub with_files: bool,
     /// Default note type for new notes
     pub default_note_type: String,
     /// Default template for daily notes
     pub daily_template: Option<String>,
+    /// Days before a fleeting note is considered stale
+    #[serde(default = "default_stale_days")]
+    pub fleeting_stale_days: u32,
+    /// Word count limit for atomicity warnings
+    #[serde(default = "default_word_limit")]
+    pub atomicity_word_limit: u32,
 }
+
+fn default_stale_days() -> u32 { 3 }
+fn default_word_limit() -> u32 { 300 }
 
 impl Default for VaultConfig {
     fn default() -> Self {
         Self {
-            with_files: false,
             default_note_type: "permanent".to_string(),
             daily_template: None,
+            fleeting_stale_days: default_stale_days(),
+            atomicity_word_limit: default_word_limit(),
         }
     }
 }
 
-/// Unified vault interface
+/// Unified vault interface (SQLite-only storage)
 pub struct Vault {
     root: PathBuf,
     config: VaultConfig,
     db: Database,
-    cas: ContentStore,
 }
 
 impl Vault {
@@ -48,17 +54,8 @@ impl Vault {
             return Err(StorageError::AlreadyExists(root.display().to_string()));
         }
 
-        // Create directories
+        // Create .zkb directory
         fs::create_dir_all(&zkb_dir)?;
-
-        if config.with_files {
-            fs::create_dir_all(root.join("notes"))?;
-            fs::create_dir_all(root.join("attachments"))?;
-        }
-
-        // Initialize CAS
-        let cas = ContentStore::new(zkb_dir.join("cas"));
-        cas.init()?;
 
         // Initialize database
         let db = Database::open(zkb_dir.join("zkb.db"))?;
@@ -68,7 +65,7 @@ impl Vault {
         let config_str = toml_string(&config)?;
         fs::write(&config_path, config_str)?;
 
-        Ok(Self { root, config, db, cas })
+        Ok(Self { root, config, db })
     }
 
     /// Open an existing vault
@@ -89,13 +86,10 @@ impl Vault {
             VaultConfig::default()
         };
 
-        // Open CAS
-        let cas = ContentStore::new(zkb_dir.join("cas"));
-
-        // Open database
+        // Open database (schema migration happens automatically)
         let db = Database::open(zkb_dir.join("zkb.db"))?;
 
-        Ok(Self { root, config, db, cas })
+        Ok(Self { root, config, db })
     }
 
     /// Check if a path contains a valid vault
@@ -123,25 +117,6 @@ impl Vault {
         &self.db
     }
 
-    /// Get the content store
-    pub fn cas(&self) -> &ContentStore {
-        &self.cas
-    }
-
-    /// Get path for readable note file (if with_files is enabled)
-    pub fn note_file_path(&self, slug: &str) -> Option<PathBuf> {
-        if self.config.with_files {
-            Some(self.root.join("notes").join(format!("{}.md", slug)))
-        } else {
-            None
-        }
-    }
-
-    /// Get path for attachment file
-    pub fn attachment_path(&self, filename: &str) -> PathBuf {
-        self.root.join("attachments").join(filename)
-    }
-
     /// Update vault configuration
     pub fn update_config(&mut self, config: VaultConfig) -> StorageResult<()> {
         let config_path = self.zkb_dir().join("config.toml");
@@ -154,7 +129,10 @@ impl Vault {
     /// Get vault statistics
     pub fn stats(&self) -> StorageResult<VaultStats> {
         let db_stats = self.db.stats()?;
-        let cas_size = self.cas.total_size()?;
+
+        // Get SQLite database file size
+        let db_path = self.zkb_dir().join("zkb.db");
+        let storage_bytes = fs::metadata(&db_path).map(|m| m.len()).unwrap_or(0);
 
         Ok(VaultStats {
             note_count: db_stats.note_count,
@@ -162,38 +140,13 @@ impl Vault {
             tag_count: db_stats.tag_count,
             template_count: db_stats.template_count,
             sequence_count: db_stats.sequence_count,
-            storage_bytes: cas_size,
+            storage_bytes,
         })
-    }
-
-    /// Garbage collect unreferenced content
-    pub fn gc(&self) -> StorageResult<u64> {
-        // Collect all valid hashes
-        let mut valid_hashes = std::collections::HashSet::new();
-
-        for hash in self.db.notes().all_content_hashes()? {
-            valid_hashes.insert(hash);
-        }
-
-        for hash in self.db.templates().all_content_hashes()? {
-            valid_hashes.insert(hash);
-        }
-
-        // Run GC on CAS
-        self.cas.gc(&valid_hashes)
     }
 
     /// Verify vault integrity
     pub fn verify(&self) -> StorageResult<VerifyResult> {
         let mut result = VerifyResult::default();
-
-        // Check all content hashes
-        for hash in self.db.notes().all_content_hashes()? {
-            let content_hash = zkb_core::ContentHash::from_string(&hash);
-            if !self.cas.exists(&content_hash) {
-                result.missing_content.push(hash);
-            }
-        }
 
         // Check for broken links
         let broken = self.db.links().find_broken()?;
@@ -230,8 +183,9 @@ pub struct VerifyResult {
 fn toml_string(config: &VaultConfig) -> StorageResult<String> {
     let mut lines = Vec::new();
 
-    lines.push(format!("with_files = {}", config.with_files));
     lines.push(format!("default_note_type = \"{}\"", config.default_note_type));
+    lines.push(format!("fleeting_stale_days = {}", config.fleeting_stale_days));
+    lines.push(format!("atomicity_word_limit = {}", config.atomicity_word_limit));
 
     if let Some(ref template) = config.daily_template {
         lines.push(format!("daily_template = \"{}\"", template));
@@ -255,9 +209,16 @@ fn parse_toml(content: &str) -> StorageResult<VaultConfig> {
             let value = value.trim().trim_matches('"');
 
             match key {
-                "with_files" => config.with_files = value == "true",
                 "default_note_type" => config.default_note_type = value.to_string(),
                 "daily_template" => config.daily_template = Some(value.to_string()),
+                "fleeting_stale_days" => {
+                    config.fleeting_stale_days = value.parse().unwrap_or(default_stale_days());
+                }
+                "atomicity_word_limit" => {
+                    config.atomicity_word_limit = value.parse().unwrap_or(default_word_limit());
+                }
+                // Ignore legacy keys
+                "with_files" => {}
                 _ => {}
             }
         }
@@ -277,21 +238,9 @@ mod tests {
         let vault = Vault::init(dir.path(), VaultConfig::default()).unwrap();
 
         assert!(vault.zkb_dir().exists());
-        assert!(vault.zkb_dir().join("cas").exists());
         assert!(vault.zkb_dir().join("zkb.db").exists());
-    }
-
-    #[test]
-    fn test_init_with_files() {
-        let dir = TempDir::new().unwrap();
-        let config = VaultConfig {
-            with_files: true,
-            ..Default::default()
-        };
-        let vault = Vault::init(dir.path(), config).unwrap();
-
-        assert!(dir.path().join("notes").exists());
-        assert!(dir.path().join("attachments").exists());
+        // No CAS directory for new vaults
+        assert!(!vault.zkb_dir().join("cas").exists());
     }
 
     #[test]
@@ -335,5 +284,13 @@ mod tests {
 
         let stats = vault.stats().unwrap();
         assert_eq!(stats.note_count, 0);
+    }
+
+    #[test]
+    fn test_config_defaults() {
+        let config = VaultConfig::default();
+        assert_eq!(config.fleeting_stale_days, 3);
+        assert_eq!(config.atomicity_word_limit, 300);
+        assert_eq!(config.default_note_type, "permanent");
     }
 }

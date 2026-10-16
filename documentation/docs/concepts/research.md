@@ -1,13 +1,13 @@
 # Research Workflow
 
-zkb includes a research workflow system for tracking the processing status of literature and sources.
+zkb includes a research workflow system for tracking the processing status of literature notes and their sources.
 
 ## The Pipeline
 
-Research notes progress through four statuses:
+Literature notes progress through four statuses:
 
 ```
-unread → reading → processed → verified
+unread --> reading --> processed --> verified
 ```
 
 | Status | Meaning |
@@ -17,12 +17,14 @@ unread → reading → processed → verified
 | **processed** | Read and notes taken |
 | **verified** | Cross-checked, high confidence |
 
+The pipeline applies to **literature** notes -- the note type used for capturing ideas from external sources.
+
 ## Managing Research Status
 
 ### Set Status
 
 ```bash
-zkb research status my-source-note reading
+zkb research status -T research my-literature-note reading
 ```
 
 ### View Status
@@ -30,7 +32,7 @@ zkb research status my-source-note reading
 When you show a note, research status is displayed:
 
 ```bash
-zkb note show my-source-note
+zkb note show -T research my-literature-note
 ```
 
 ### Archive Notes
@@ -38,7 +40,7 @@ zkb note show my-source-note
 Archive completed or irrelevant research:
 
 ```bash
-zkb research archive my-source-note
+zkb research archive -T research my-literature-note
 ```
 
 Archived notes are hidden from pipeline views but not deleted.
@@ -48,7 +50,7 @@ Archived notes are hidden from pipeline views but not deleted.
 View your research pipeline:
 
 ```bash
-zkb research pipeline
+zkb research pipeline -T research
 ```
 
 Output:
@@ -61,29 +63,29 @@ Reading:     3
 Processed:  42
 Verified:   28
 Archived:   10
-─────────────────
+-----------------
 Total:      98
 ```
 
 ## List by Status
 
 ```bash
-# List unread notes
-zkb research list --status unread
+# List unread literature notes
+zkb research list -T research --status unread
 
 # List what you're currently reading
-zkb research list --status reading
+zkb research list -T research --status reading
 
 # List archived
-zkb research list --archived
+zkb research list -T research --archived
 ```
 
 ## Source Metadata
 
-Track bibliographic information for sources:
+Track bibliographic information on literature notes:
 
 ```bash
-zkb research set-source my-source \
+zkb research set-source -T research my-literature-note \
   --url "https://example.com/paper" \
   --authors "Jane Smith" \
   --authors "John Doe" \
@@ -113,7 +115,7 @@ zkb research set-source my-source \
 See which sources a note references:
 
 ```bash
-zkb research citations my-note
+zkb research citations -T research my-note
 ```
 
 Output:
@@ -126,7 +128,7 @@ Citations from "my-note":
   Line: 15
   Resolved: Yes
 
-[[^luhmann1981]] - "Kommunikation mit Zettelkästen"
+[[^luhmann1981]] - "Kommunikation mit Zettelkasten"
   Context: "The original paper..."
   Line: 23
   Resolved: Yes
@@ -134,10 +136,10 @@ Citations from "my-note":
 
 ### Track What Cites a Source
 
-See which notes cite a source:
+See which notes cite a given literature note:
 
 ```bash
-zkb research citing ahrens2017
+zkb research citing -T research ahrens2017
 ```
 
 Output:
@@ -156,45 +158,66 @@ zettelkasten-workflow (My Zettelkasten Workflow)
 
 ## Workflow Example
 
-### 1. Add a Source
+### 1. Create a Literature Note
 
 ```bash
-# Create a source note
-zkb note create --title "Smith 2024" --type source \
-  --content "# Smith 2024\n\nPaper on knowledge graphs."
+zkb note create -T research --title "Smith 2024 Notes" --type literature \
+  --source-url "https://example.com/paper.pdf" \
+  --source-authors "Jane Smith" \
+  --content "Key ideas from the paper on knowledge graphs."
+```
 
-# Set metadata
-zkb research set-source smith2024 \
-  --authors "Jane Smith" \
+### 2. Set Additional Metadata
+
+```bash
+zkb research set-source -T research smith-2024-notes \
   --date "2024" \
-  --url "https://example.com/paper.pdf"
+  --doi "10.1234/example"
 ```
 
-### 2. Start Reading
+### 3. Start Reading
 
 ```bash
-zkb research status smith2024 reading
+zkb research status -T research smith-2024-notes reading
 ```
 
-### 3. Take Literature Notes
+### 4. Take Notes
+
+Edit the literature note with your paraphrased understanding:
+
+```markdown
+# Smith 2024 Notes
+
+Source: [[^smith2024]]
+
+Key ideas from the paper:
+
+- Knowledge graphs enable emergent connections
+- Graph density correlates with insight generation
+
+See also: [[knowledge-graphs]] | [[emergent-structure]]
+```
+
+### 5. Mark as Processed
 
 ```bash
-zkb note create --title "Smith 2024 Notes" --type literature \
-  --content "Key ideas from [[^smith2024]]:\n\n- Point one\n- Point two"
+zkb research status -T research smith-2024-notes processed
 ```
 
-### 4. Mark as Processed
+### 6. Promote to Permanent
+
+Once you have distilled the ideas into your own atomic insights, promote:
 
 ```bash
-zkb research status smith2024 processed
+zkb note promote -T research smith-2024-notes --to permanent
 ```
 
-### 5. Verify Later
+### 7. Verify Later
 
 After cross-checking with other sources:
 
 ```bash
-zkb research status smith2024 verified
+zkb research status -T research smith-2024-notes verified
 ```
 
 ## API Access
@@ -202,7 +225,7 @@ zkb research status smith2024 verified
 Research metadata is included in note responses:
 
 ```bash
-curl http://localhost:3847/api/notes/smith2024 | jq '.data'
+curl http://localhost:3847/api/notes/smith-2024-notes | jq '.data'
 ```
 
 Pipeline stats:

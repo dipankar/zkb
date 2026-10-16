@@ -107,7 +107,7 @@ impl<'a> ResearchService<'a> {
 
         // Get all source/literature notes
         let filter = NoteFilter {
-            note_type: Some("source".to_string()),
+            note_type: Some("literature".to_string()),
             ..Default::default()
         };
 
@@ -139,7 +139,7 @@ impl<'a> ResearchService<'a> {
         let note_service = NoteService::new(self.vault);
 
         let filter = NoteFilter {
-            note_type: Some("source".to_string()),
+            note_type: Some("literature".to_string()),
             ..Default::default()
         };
 
@@ -168,7 +168,7 @@ impl<'a> ResearchService<'a> {
 
         // Get all source notes
         let filter = NoteFilter {
-            note_type: Some("source".to_string()),
+            note_type: Some("literature".to_string()),
             ..Default::default()
         };
 
@@ -350,10 +350,11 @@ mod tests {
             .create(CreateNoteRequest {
                 title: "Test Source".to_string(),
                 content: "Source content".to_string(),
-                note_type: NoteType::Source,
+                note_type: NoteType::Literature,
                 ..Default::default()
             })
-            .unwrap();
+            .unwrap()
+            .note;
 
         let research_service = ResearchService::new(&vault);
 
@@ -387,10 +388,11 @@ mod tests {
             .create(CreateNoteRequest {
                 title: "To Archive".to_string(),
                 content: "Content".to_string(),
-                note_type: NoteType::Source,
+                note_type: NoteType::Literature,
                 ..Default::default()
             })
-            .unwrap();
+            .unwrap()
+            .note;
 
         let research_service = ResearchService::new(&vault);
 
@@ -416,10 +418,11 @@ mod tests {
             .create(CreateNoteRequest {
                 title: "Paper".to_string(),
                 content: "Content".to_string(),
-                note_type: NoteType::Source,
+                note_type: NoteType::Literature,
                 ..Default::default()
             })
-            .unwrap();
+            .unwrap()
+            .note;
 
         let research_service = ResearchService::new(&vault);
 
@@ -453,7 +456,7 @@ mod tests {
             .create(CreateNoteRequest {
                 title: "Referenced Source".to_string(),
                 content: "Source content".to_string(),
-                note_type: NoteType::Source,
+                note_type: NoteType::Literature,
                 ..Default::default()
             })
             .unwrap();
@@ -463,10 +466,11 @@ mod tests {
             .create(CreateNoteRequest {
                 title: "My Analysis".to_string(),
                 content: "This analysis cites [[^referenced-source]] for evidence.".to_string(),
-                note_type: NoteType::Analysis,
+                note_type: NoteType::Permanent,
                 ..Default::default()
             })
-            .unwrap();
+            .unwrap()
+            .note;
 
         let research_service = ResearchService::new(&vault);
 
@@ -501,10 +505,11 @@ mod tests {
                 .create(CreateNoteRequest {
                     title: format!("Source {}", i),
                     content: "Content".to_string(),
-                    note_type: NoteType::Source,
+                    note_type: NoteType::Literature,
                     ..Default::default()
                 })
-                .unwrap();
+                .unwrap()
+                .note;
 
             if i == 1 {
                 research_service

@@ -113,11 +113,11 @@ impl<'a> ImportService<'a> {
         Ok(ImportedNote {
             path: path.to_string_lossy().to_string(),
             title,
-            slug: Some(note.meta.slug.to_string()),
+            slug: Some(note.note.meta.slug.to_string()),
             tags,
             link_count,
             dry_run: false,
-            note_id: Some(note.meta.id.to_string()),
+            note_id: Some(note.note.meta.id.to_string()),
         })
     }
 }

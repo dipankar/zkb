@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- **Rust 1.85** or later
+- **Rust 1.85** or later (edition 2024)
 - A C compiler (for SQLite bundled build)
 
 ## Quick Install
@@ -56,6 +56,21 @@ zkb --version
 zkb --help
 ```
 
+## Workspace Structure
+
+zkb is organized as a Cargo workspace with 8 crates:
+
+| Crate | Purpose |
+|-------|---------|
+| `zkb-core` | Domain types, note models, and shared logic |
+| `zkb-storage` | SQLite database, vault config, pack file storage |
+| `zkb-ops` | Business operations (health, synthesis, retrieval) |
+| `zkb-api` | Public API layer consumed by CLI and server |
+| `zkb-server` | Axum-based HTTP REST server |
+| `zkb-cli` | Clap-based command-line interface (the `zkb` binary) |
+| `zkb-backup` | Backup and restore operations |
+| `zkb-mcp` | Model Context Protocol server for AI agent integration |
+
 ## Build Options
 
 ### Debug Build
@@ -101,6 +116,7 @@ zkb bundles SQLite and uses these key dependencies:
 | Axum | HTTP server |
 | Clap | CLI parsing |
 | Tokio | Async runtime |
+| rmcp | MCP server support |
 
 All dependencies are managed through Cargo and built automatically.
 
@@ -127,7 +143,7 @@ If you encounter SQLite build errors, ensure you have a C compiler installed:
 
 ### Rust Version
 
-Check your Rust version:
+zkb requires Rust 1.85 or later (edition 2024). Check your version:
 
 ```bash
 rustc --version

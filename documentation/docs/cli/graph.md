@@ -5,7 +5,7 @@ Graph analysis commands for exploring note connections.
 ## Synopsis
 
 ```bash
-zkb graph <SUBCOMMAND>
+zkb -T <tenant> graph <SUBCOMMAND>
 ```
 
 ## Subcommands
@@ -25,7 +25,7 @@ Show notes connected to a given note.
 ### Synopsis
 
 ```bash
-zkb graph neighbors <NOTE> [OPTIONS]
+zkb -T <tenant> graph neighbors <NOTE> [OPTIONS]
 ```
 
 ### Arguments
@@ -45,16 +45,16 @@ zkb graph neighbors <NOTE> [OPTIONS]
 
 ```bash
 # Direct neighbors
-zkb graph neighbors my-note
+zkb -T my-kb graph neighbors my-note
 
 # Two levels deep
-zkb graph neighbors my-note --depth 2
+zkb -T my-kb graph neighbors my-note --depth 2
 
 # Only outgoing links
-zkb graph neighbors my-note --direction outgoing
+zkb -T my-kb graph neighbors my-note --direction outgoing
 
 # Only incoming links (backlinks)
-zkb graph neighbors my-note --direction incoming
+zkb -T my-kb graph neighbors my-note --direction incoming
 ```
 
 ### Output
@@ -63,11 +63,11 @@ zkb graph neighbors my-note --direction incoming
 Neighbors of "my-note" (depth=1, direction=both):
 
 Outgoing:
-  → other-note (Other Note Title)
-  → another-note (Another Title)
+  -> other-note (Other Note Title)
+  -> another-note (Another Title)
 
 Incoming:
-  ← linking-note (A Linking Note)
+  <- linking-note (A Linking Note)
 ```
 
 ---
@@ -79,7 +79,7 @@ Find a path between two notes through their links.
 ### Synopsis
 
 ```bash
-zkb graph path <FROM> <TO> [OPTIONS]
+zkb -T <tenant> graph path <FROM> <TO> [OPTIONS]
 ```
 
 ### Arguments
@@ -99,10 +99,10 @@ zkb graph path <FROM> <TO> [OPTIONS]
 
 ```bash
 # Find any path
-zkb graph path source-note target-note
+zkb -T my-kb graph path source-note target-note
 
 # Allow longer paths
-zkb graph path source-note target-note --max-length 10
+zkb -T my-kb graph path source-note target-note --max-length 10
 ```
 
 ### Output
@@ -111,8 +111,8 @@ zkb graph path source-note target-note --max-length 10
 Path from "source-note" to "target-note":
 
 source-note
-  → intermediate-note
-    → target-note
+  -> intermediate-note
+    -> target-note
 
 Path length: 2
 ```
@@ -132,7 +132,7 @@ Find notes with no incoming or outgoing links.
 ### Synopsis
 
 ```bash
-zkb graph orphans
+zkb -T <tenant> graph orphans
 ```
 
 ### Output
@@ -156,10 +156,10 @@ Orphan notes (no links):
 
 ```bash
 # List orphans
-zkb graph orphans
+zkb -T my-kb graph orphans
 
 # JSON output
-zkb --output json graph orphans | jq '.data | length'
+zkb -T my-kb --output json graph orphans | jq '.data | length'
 ```
 
 ---
@@ -171,7 +171,7 @@ Find links that point to non-existent notes.
 ### Synopsis
 
 ```bash
-zkb graph broken-links
+zkb -T <tenant> graph broken-links
 ```
 
 ### Output
@@ -180,11 +180,11 @@ zkb graph broken-links
 Broken links:
 
 In: my-note (My Note Title)
-  → [[nonexistent-note]] (line 15)
-  → [[typo-slug]] (line 23)
+  -> [[nonexistent-note]] (line 15)
+  -> [[typo-slug]] (line 23)
 
 In: another-note (Another Title)
-  → [[missing-reference]] (line 8)
+  -> [[missing-reference]] (line 8)
 
 3 broken links in 2 notes
 ```
@@ -199,13 +199,13 @@ In: another-note (Another Title)
 
 ```bash
 # List broken links
-zkb graph broken-links
+zkb -T my-kb graph broken-links
 
 # JSON output
-zkb --output json graph broken-links
+zkb -T my-kb --output json graph broken-links
 
 # Fix by creating missing notes
-zkb note create --title "Missing Reference" --type permanent
+zkb -T my-kb note create "Missing Reference" --note-type permanent
 ```
 
 ---
@@ -217,7 +217,7 @@ Export the complete graph structure.
 ### Synopsis
 
 ```bash
-zkb graph export [OPTIONS]
+zkb -T <tenant> graph export [OPTIONS]
 ```
 
 ### Options
@@ -229,7 +229,7 @@ zkb graph export [OPTIONS]
 ### JSON Format
 
 ```bash
-zkb graph export --format json
+zkb -T my-kb graph export --format json
 ```
 
 ```json
@@ -247,6 +247,7 @@ zkb graph export --format json
     {
       "source": "01HXYZ...",
       "target": "01HXYZ...",
+      "link_type": "reference",
       "link_text": null
     }
   ]
@@ -258,7 +259,7 @@ zkb graph export --format json
 For visualization with Graphviz:
 
 ```bash
-zkb graph export --format dot
+zkb -T my-kb graph export --format dot
 ```
 
 ```dot
@@ -276,9 +277,22 @@ digraph knowledge_graph {
 
 ```bash
 # Export and visualize
-zkb graph export --format dot > graph.dot
+zkb -T my-kb graph export --format dot > graph.dot
 dot -Tpng graph.dot -o graph.png
 ```
+
+---
+
+## Link Types
+
+Links between notes have one of four types:
+
+| Type | Description |
+|------|-------------|
+| `reference` | General reference between notes |
+| `citation` | Citation of a source or literature note |
+| `continuation` | Continuation of an idea or argument |
+| `structure` | Structural link (e.g., from a structure note to its children) |
 
 ---
 
@@ -286,3 +300,4 @@ dot -Tpng graph.dot -o graph.png
 
 - [backlinks](search.md#backlinks) - Note-specific backlinks
 - [search](search.md) - Text-based search
+- [metrics](metrics.md) - Knowledge base metrics

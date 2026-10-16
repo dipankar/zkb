@@ -17,6 +17,7 @@ tracing = { workspace = true }
 glob = { workspace = true }
 regex = { workspace = true }
 uuid = { workspace = true }
+rusqlite = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

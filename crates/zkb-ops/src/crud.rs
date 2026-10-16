@@ -4,7 +4,7 @@ use chrono::Utc;
 
 use zkb_core::{
     parser::{extract_tags, extract_wikilinks},
-    ContentHash, Note, NoteId, NoteMeta, NoteType, Slug, WikiLink,
+    quality, ContentHash, Note, NoteId, NoteMeta, NoteType, QualityWarning, Slug, WikiLink,
 };
 use zkb_storage::{
     db::{LinkRecord, NoteFilter, NoteRecord, SortOrder},
@@ -22,6 +22,12 @@ pub struct CreateNoteRequest {
     pub note_type: NoteType,
     pub tags: Vec<String>,
     pub source_path: Option<String>,
+    /// Folgezettel parent ID (auto-assigns child ID)
+    pub folgezettel_parent: Option<String>,
+    /// Source URL for literature notes
+    pub source_url: Option<String>,
+    /// Source authors for literature notes
+    pub source_authors: Vec<String>,
 }
 
 impl Default for CreateNoteRequest {
@@ -33,8 +39,18 @@ impl Default for CreateNoteRequest {
             note_type: NoteType::Permanent,
             tags: Vec::new(),
             source_path: None,
+            folgezettel_parent: None,
+            source_url: None,
+            source_authors: Vec::new(),
         }
     }
+}
+
+/// Result of creating a note (includes quality warnings)
+#[derive(Debug, Clone)]
+pub struct CreateNoteResult {
+    pub note: Note,
+    pub warnings: Vec<QualityWarning>,
 }
 
 /// Request to update a note
@@ -79,7 +95,7 @@ impl<'a> NoteService<'a> {
     }
 
     /// Create a new note
-    pub fn create(&self, request: CreateNoteRequest) -> OpsResult<Note> {
+    pub fn create(&self, request: CreateNoteRequest) -> OpsResult<CreateNoteResult> {
         let id = NoteId::new();
         let slug = request
             .slug
@@ -103,8 +119,15 @@ impl<'a> NoteService<'a> {
         tags.sort();
         tags.dedup();
 
-        // Store content in CAS
-        let content_hash = self.vault.cas().store_string(&request.content)?;
+        // Compute content hash for integrity (optional, stored alongside content)
+        let content_hash = ContentHash::compute(request.content.as_bytes());
+
+        // Serialize source authors as JSON
+        let source_authors_json = if request.source_authors.is_empty() {
+            None
+        } else {
+            Some(serde_json::to_string(&request.source_authors).unwrap_or_default())
+        };
 
         // Create metadata
         let now = Utc::now();
@@ -113,25 +136,36 @@ impl<'a> NoteService<'a> {
             id: id.clone(),
             title: request.title.clone(),
             slug: slug.clone(),
-            content_hash: content_hash.clone(),
+            content_hash: Some(content_hash.clone()),
             created_at: now,
             updated_at: now,
             note_type: request.note_type,
             source_path: source_path.clone(),
             metadata: None,
+            folgezettel_id: None,
+            source_url: request.source_url.clone(),
+            source_authors: request.source_authors.clone(),
+            promoted_from: None,
+            promoted_at: None,
         };
 
-        // Insert into database
+        // Insert into database (content stored directly in SQLite)
         let record = NoteRecord {
             id: id.to_string(),
             title: request.title.clone(),
             slug: slug.to_string(),
+            content: request.content.clone(),
             content_hash: content_hash.to_string(),
             created_at: now.to_rfc3339(),
             updated_at: now.to_rfc3339(),
             note_type: request.note_type.to_string(),
             source_path: source_path.clone(),
             metadata: None,
+            folgezettel_id: None,
+            source_url: request.source_url.clone(),
+            source_authors: source_authors_json,
+            promoted_from: None,
+            promoted_at: None,
         };
 
         self.vault.db().notes().insert(&record)?;
@@ -142,7 +176,7 @@ impl<'a> NoteService<'a> {
             self.vault.db().tags().link_note(&id.to_string(), tag_id)?;
         }
 
-        // Insert links (both wiki-links and citations)
+        // Insert links
         for link in &wikilinks {
             let link_record = LinkRecord {
                 id: None,
@@ -175,17 +209,32 @@ impl<'a> NoteService<'a> {
             .fts()
             .index(&id.to_string(), &request.title, &request.content, &tags)?;
 
-        // Write readable file if configured
-        if let Some(file_path) = self.vault.note_file_path(slug.as_str()) {
-            std::fs::write(&file_path, &request.content)?;
+        // Run quality checks
+        let mut warnings = Vec::new();
+        if request.note_type == NoteType::Permanent && wikilinks.is_empty() {
+            warnings.push(QualityWarning::PermanentWithoutLinks);
+        }
+        if request.note_type == NoteType::Literature
+            && request.source_url.is_none()
+            && request.source_authors.is_empty()
+        {
+            warnings.push(QualityWarning::LiteratureWithoutSource);
+        }
+        if let Some(w) = quality::check_atomicity(
+            &request.content,
+            self.vault.config().atomicity_word_limit,
+        ) {
+            warnings.push(w);
         }
 
-        Ok(Note {
+        let note = Note {
             meta,
             content: request.content,
             tags,
             outgoing_links: wikilinks,
-        })
+        };
+
+        Ok(CreateNoteResult { note, warnings })
     }
 
     /// Get a note by slug or ID
@@ -194,9 +243,6 @@ impl<'a> NoteService<'a> {
 
         match record {
             Some(record) => {
-                let content_hash = ContentHash::from_string(&record.content_hash);
-                let content = self.vault.cas().get_string(&content_hash)?;
-
                 let tags = self.vault.db().tags().get_for_note(&record.id)?;
                 let links = self.vault.db().links().get_outgoing(&record.id)?;
 
@@ -214,19 +260,34 @@ impl<'a> NoteService<'a> {
                     })
                     .collect();
 
+                let source_authors: Vec<String> = record
+                    .source_authors
+                    .as_deref()
+                    .and_then(|s| serde_json::from_str(s).ok())
+                    .unwrap_or_default();
+
                 Ok(Some(Note {
                     meta: NoteMeta {
                         id: NoteId::from_string(&record.id),
                         title: record.title,
                         slug: Slug::from_string(&record.slug),
-                        content_hash,
+                        content_hash: if record.content_hash.is_empty() {
+                            None
+                        } else {
+                            Some(ContentHash::from_string(&record.content_hash))
+                        },
                         created_at: record.created_at.parse().unwrap_or_else(|_| Utc::now()),
                         updated_at: record.updated_at.parse().unwrap_or_else(|_| Utc::now()),
                         note_type: record.note_type.parse().unwrap_or_default(),
                         source_path: record.source_path,
                         metadata: record.metadata.and_then(|s| serde_json::from_str(&s).ok()),
+                        folgezettel_id: record.folgezettel_id,
+                        source_url: record.source_url,
+                        source_authors,
+                        promoted_from: record.promoted_from.map(NoteId::from_string),
+                        promoted_at: record.promoted_at.and_then(|s| s.parse().ok()),
                     },
-                    content,
+                    content: record.content,
                     tags,
                     outgoing_links,
                 }))
@@ -267,21 +328,34 @@ impl<'a> NoteService<'a> {
         // Parse new links
         let wikilinks = extract_wikilinks(&content);
 
-        // Store updated content
-        let content_hash = self.vault.cas().store_string(&content)?;
+        // Compute content hash
+        let content_hash = ContentHash::compute(content.as_bytes());
         let now = Utc::now();
 
-        // Update record
+        // Serialize source authors
+        let source_authors_json = if existing.meta.source_authors.is_empty() {
+            None
+        } else {
+            Some(serde_json::to_string(&existing.meta.source_authors).unwrap_or_default())
+        };
+
+        // Update record (content stored directly in SQLite)
         let record = NoteRecord {
             id: existing.meta.id.to_string(),
             title: title.clone(),
             slug: existing.meta.slug.to_string(),
+            content: content.clone(),
             content_hash: content_hash.to_string(),
             created_at: existing.meta.created_at.to_rfc3339(),
             updated_at: now.to_rfc3339(),
             note_type: note_type.to_string(),
             source_path: existing.meta.source_path.clone(),
             metadata: None,
+            folgezettel_id: existing.meta.folgezettel_id.clone(),
+            source_url: existing.meta.source_url.clone(),
+            source_authors: source_authors_json,
+            promoted_from: existing.meta.promoted_from.as_ref().map(|id| id.to_string()),
+            promoted_at: existing.meta.promoted_at.map(|dt| dt.to_rfc3339()),
         };
 
         self.vault.db().notes().update(&record)?;
@@ -332,11 +406,6 @@ impl<'a> NoteService<'a> {
             &tags,
         )?;
 
-        // Update readable file if configured
-        if let Some(file_path) = self.vault.note_file_path(existing.meta.slug.as_str()) {
-            std::fs::write(&file_path, &content)?;
-        }
-
         self.get(&existing.meta.id.to_string())?
             .ok_or_else(|| OpsError::NoteNotFound(identifier.to_string()))
     }
@@ -354,13 +423,6 @@ impl<'a> NoteService<'a> {
 
                 // Delete note (cascades to tags and links)
                 self.vault.db().notes().delete(&id)?;
-
-                // Delete readable file if exists
-                if let Some(file_path) = self.vault.note_file_path(note.meta.slug.as_str()) {
-                    if file_path.exists() {
-                        std::fs::remove_file(&file_path)?;
-                    }
-                }
 
                 Ok(true)
             }
@@ -455,7 +517,7 @@ mod tests {
         let (vault, _dir) = setup();
         let service = NoteService::new(&vault);
 
-        let note = service
+        let result = service
             .create(CreateNoteRequest {
                 title: "Test Note".to_string(),
                 content: "This is a test note with #rust tag.".to_string(),
@@ -463,9 +525,26 @@ mod tests {
             })
             .unwrap();
 
-        assert_eq!(note.meta.title, "Test Note");
-        assert_eq!(note.meta.slug.as_str(), "test-note");
-        assert!(note.tags.contains(&"rust".to_string()));
+        assert_eq!(result.note.meta.title, "Test Note");
+        assert_eq!(result.note.meta.slug.as_str(), "test-note");
+        assert!(result.note.tags.contains(&"rust".to_string()));
+    }
+
+    #[test]
+    fn test_create_permanent_without_links_warns() {
+        let (vault, _dir) = setup();
+        let service = NoteService::new(&vault);
+
+        let result = service
+            .create(CreateNoteRequest {
+                title: "No Links".to_string(),
+                content: "This permanent note has no links.".to_string(),
+                note_type: NoteType::Permanent,
+                ..Default::default()
+            })
+            .unwrap();
+
+        assert!(result.warnings.iter().any(|w| matches!(w, QualityWarning::PermanentWithoutLinks)));
     }
 
     #[test]
@@ -473,7 +552,7 @@ mod tests {
         let (vault, _dir) = setup();
         let service = NoteService::new(&vault);
 
-        let created = service
+        let result = service
             .create(CreateNoteRequest {
                 title: "Find Me".to_string(),
                 content: "Content here".to_string(),
@@ -483,7 +562,7 @@ mod tests {
 
         let found = service.get("find-me").unwrap();
         assert!(found.is_some());
-        assert_eq!(found.unwrap().meta.id, created.meta.id);
+        assert_eq!(found.unwrap().meta.id, result.note.meta.id);
     }
 
     #[test]

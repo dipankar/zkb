@@ -53,7 +53,7 @@ pub fn run(vault: &Vault, action: AttachCommands, output: &Output) -> Result<()>
             }
         }
 
-        AttachCommands::Download { id, output: out_path } => {
+        AttachCommands::Download { id, dest: out_path } => {
             let (attachment, data) = service.download(&id)?;
 
             let dest = out_path.unwrap_or_else(|| PathBuf::from(&attachment.filename));

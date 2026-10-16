@@ -202,12 +202,18 @@ mod tests {
                 id: format!("note-{}", i),
                 title: format!("Note {}", i),
                 slug: format!("note-{}", i),
+                content: format!("Content {}", i),
                 content_hash: format!("hash{}", i),
                 created_at: "2024-01-01T00:00:00Z".to_string(),
                 updated_at: "2024-01-01T00:00:00Z".to_string(),
                 note_type: "permanent".to_string(),
                 source_path: None,
                 metadata: None,
+                folgezettel_id: None,
+                source_url: None,
+                source_authors: None,
+                promoted_from: None,
+                promoted_at: None,
             }).unwrap();
         }
 

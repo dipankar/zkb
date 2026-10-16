@@ -5,7 +5,7 @@ Template management for creating notes with predefined structure.
 ## Synopsis
 
 ```bash
-zkb template <SUBCOMMAND>
+zkb -T <tenant> template <SUBCOMMAND>
 ```
 
 ## Subcommands
@@ -25,7 +25,7 @@ List all available templates.
 ### Synopsis
 
 ```bash
-zkb template list
+zkb -T <tenant> template list
 ```
 
 ### Output
@@ -40,7 +40,7 @@ literature          Literature review template
 ### JSON Output
 
 ```bash
-zkb --output json template list
+zkb -T my-kb --output json template list
 ```
 
 ---
@@ -52,7 +52,7 @@ Display the content of a template.
 ### Synopsis
 
 ```bash
-zkb template show <NAME>
+zkb -T <tenant> template show <NAME>
 ```
 
 ### Arguments
@@ -64,7 +64,7 @@ zkb template show <NAME>
 ### Examples
 
 ```bash
-zkb template show daily
+zkb -T my-kb template show daily
 ```
 
 ### Output
@@ -98,7 +98,7 @@ Create a new template.
 ### Synopsis
 
 ```bash
-zkb template create <NAME> [OPTIONS]
+zkb -T <tenant> template create <NAME> [OPTIONS]
 ```
 
 ### Arguments
@@ -119,13 +119,13 @@ zkb template create <NAME> [OPTIONS]
 
 ```bash
 # Create with inline content
-zkb template create meeting --content "# {{title}}\n\nDate: {{date}}\nAttendees: {{attendees}}\n\n## Agenda\n\n## Notes\n\n## Action Items"
+zkb -T my-kb template create meeting --content "# {{title}}\n\nDate: {{date}}\nAttendees: {{attendees}}\n\n## Agenda\n\n## Notes\n\n## Action Items"
 
 # Create from stdin
-cat template.md | zkb template create weekly-review --stdin
+cat template.md | zkb -T my-kb template create weekly-review --stdin
 
 # With description
-zkb template create standup --description "Daily standup notes" --content "# Standup {{date}}\n\n## Yesterday\n\n## Today\n\n## Blockers"
+zkb -T my-kb template create standup --description "Daily standup notes" --content "# Standup {{date}}\n\n## Yesterday\n\n## Today\n\n## Blockers"
 ```
 
 ### Template Variables
@@ -165,7 +165,7 @@ Apply a template to create a new note.
 ### Synopsis
 
 ```bash
-zkb template apply <TEMPLATE> <TITLE> [OPTIONS]
+zkb -T <tenant> template apply <TEMPLATE> <TITLE> [OPTIONS]
 ```
 
 ### Arguments
@@ -185,15 +185,15 @@ zkb template apply <TEMPLATE> <TITLE> [OPTIONS]
 
 ```bash
 # Apply with variables
-zkb template apply meeting "Team Sync 2024-01-15" \
+zkb -T my-kb template apply meeting "Team Sync 2024-01-15" \
   --var "date=2024-01-15" \
   --var "attendees=Alice, Bob, Charlie"
 
 # Apply daily template
-zkb template apply daily "2024-01-15" --var "date=2024-01-15"
+zkb -T my-kb template apply daily "2024-01-15" --var "date=2024-01-15"
 
 # Multiple variables
-zkb template apply literature "Book Review" \
+zkb -T my-kb template apply literature "Book Review" \
   --var "author=Jane Smith" \
   --var "year=2024" \
   --var "rating=5"
@@ -213,7 +213,7 @@ Date: {{date}}
 And command:
 
 ```bash
-zkb template apply book-note "Great Book" --var "author=Jane" --var "date=2024"
+zkb -T my-kb template apply book-note "Great Book" --var "author=Jane" --var "date=2024"
 ```
 
 Creates:
@@ -234,7 +234,7 @@ Delete a template.
 ### Synopsis
 
 ```bash
-zkb template delete <NAME>
+zkb -T <tenant> template delete <NAME>
 ```
 
 ### Arguments
@@ -246,7 +246,7 @@ zkb template delete <NAME>
 ### Examples
 
 ```bash
-zkb template delete old-template
+zkb -T my-kb template delete old-template
 ```
 
 ---

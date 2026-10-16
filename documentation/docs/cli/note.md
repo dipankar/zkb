@@ -5,7 +5,7 @@ Note operations for creating, viewing, editing, and managing notes.
 ## Synopsis
 
 ```bash
-zkb note <SUBCOMMAND>
+zkb -T <tenant> note <SUBCOMMAND>
 ```
 
 ## Subcommands
@@ -26,7 +26,7 @@ Create a new note.
 ### Synopsis
 
 ```bash
-zkb note create <TITLE> [OPTIONS]
+zkb -T <tenant> note create <TITLE> [OPTIONS]
 ```
 
 ### Arguments
@@ -45,36 +45,45 @@ zkb note create <TITLE> [OPTIONS]
 | `-t, --tag <TAG>` | Tags to add (repeatable) | - |
 | `--note-type <TYPE>` | Note type | `permanent` |
 | `-e, --edit` | Open in editor after creation | - |
+| `--source-url <URL>` | Source URL for literature notes | - |
+| `--source-authors <NAMES>` | Source authors (comma-separated) | - |
+| `--parent <SLUG>` | Parent note slug or ID | - |
 
 ### Note Types
 
 - `permanent` - Core knowledge notes
 - `fleeting` - Quick captures
 - `literature` - Notes about sources
-- `hub` - Index/entry point notes
-- `analysis` - Synthesis notes
-- `source` - Reference metadata
+- `structure` - Index/structural notes
 
 ### Examples
 
 ```bash
 # Create a simple note
-zkb note create "My First Note"
+zkb -T my-kb note create "My First Note"
 
 # Create with content
-zkb note create "Quick Thought" --content "Remember to research this."
+zkb -T my-kb note create "Quick Thought" --content "Remember to research this."
 
 # Create with type and tags
-zkb note create "Book Notes" --note-type literature --tag reading --tag 2024
+zkb -T my-kb note create "Book Notes" --note-type literature --tag reading --tag 2024
+
+# Create a literature note with source metadata
+zkb -T my-kb note create "Smith 2024 Notes" --note-type literature \
+  --source-url "https://example.com/paper.pdf" \
+  --source-authors "Jane Smith, John Doe"
+
+# Create a note with a parent
+zkb -T my-kb note create "Sub-concept" --parent my-hub-note
 
 # Create from file
-zkb note create "Imported Note" --file ./content.md
+zkb -T my-kb note create "Imported Note" --file ./content.md
 
 # Create from stdin
-echo "Content here" | zkb note create "Piped Note" --stdin
+echo "Content here" | zkb -T my-kb note create "Piped Note" --stdin
 
 # Create and open in editor
-zkb note create "New Idea" --edit
+zkb -T my-kb note create "New Idea" --edit
 ```
 
 ---
@@ -86,7 +95,7 @@ Display a note's content.
 ### Synopsis
 
 ```bash
-zkb note show <NOTE> [OPTIONS]
+zkb -T <tenant> note show <NOTE> [OPTIONS]
 ```
 
 ### Arguments
@@ -105,13 +114,13 @@ zkb note show <NOTE> [OPTIONS]
 
 ```bash
 # Show note content
-zkb note show my-first-note
+zkb -T my-kb note show my-first-note
 
 # Show with metadata
-zkb note show my-first-note --meta
+zkb -T my-kb note show my-first-note --meta
 
 # Show as JSON
-zkb --output json note show my-first-note
+zkb -T my-kb --output json note show my-first-note
 ```
 
 ---
@@ -123,7 +132,7 @@ Edit a note in your default editor.
 ### Synopsis
 
 ```bash
-zkb note edit <NOTE>
+zkb -T <tenant> note edit <NOTE>
 ```
 
 ### Arguments
@@ -140,10 +149,10 @@ Uses the `EDITOR` environment variable to determine which editor to use.
 
 ```bash
 # Edit a note
-zkb note edit my-first-note
+zkb -T my-kb note edit my-first-note
 
 # With specific editor
-EDITOR=vim zkb note edit my-first-note
+EDITOR=vim zkb -T my-kb note edit my-first-note
 ```
 
 ---
@@ -155,7 +164,7 @@ Delete a note from the vault.
 ### Synopsis
 
 ```bash
-zkb note delete <NOTE> [OPTIONS]
+zkb -T <tenant> note delete <NOTE> [OPTIONS]
 ```
 
 ### Arguments
@@ -174,10 +183,10 @@ zkb note delete <NOTE> [OPTIONS]
 
 ```bash
 # Delete with confirmation
-zkb note delete old-note
+zkb -T my-kb note delete old-note
 
 # Delete without confirmation
-zkb note delete old-note --force
+zkb -T my-kb note delete old-note --force
 ```
 
 !!! warning
@@ -192,7 +201,7 @@ List all notes in the vault.
 ### Synopsis
 
 ```bash
-zkb note list [OPTIONS]
+zkb -T <tenant> note list [OPTIONS]
 ```
 
 ### Options
@@ -209,22 +218,25 @@ zkb note list [OPTIONS]
 
 ```bash
 # List all notes
-zkb note list
+zkb -T my-kb note list
 
 # List fleeting notes
-zkb note list --note-type fleeting
+zkb -T my-kb note list --note-type fleeting
+
+# List structure notes
+zkb -T my-kb note list --note-type structure
 
 # List notes with a tag
-zkb note list --tag productivity
+zkb -T my-kb note list --tag productivity
 
 # Sort by title
-zkb note list --sort title
+zkb -T my-kb note list --sort title
 
 # Paginate
-zkb note list --limit 20 --offset 20
+zkb -T my-kb note list --limit 20 --offset 20
 
 # JSON output
-zkb --output json note list
+zkb -T my-kb --output json note list
 ```
 
 ---
@@ -236,7 +248,7 @@ Update note metadata without opening an editor.
 ### Synopsis
 
 ```bash
-zkb note update <NOTE> [OPTIONS]
+zkb -T <tenant> note update <NOTE> [OPTIONS]
 ```
 
 ### Arguments
@@ -259,19 +271,19 @@ zkb note update <NOTE> [OPTIONS]
 
 ```bash
 # Change title
-zkb note update my-note --title "New Title"
+zkb -T my-kb note update my-note --title "New Title"
 
 # Change note type
-zkb note update quick-thought --note-type permanent
+zkb -T my-kb note update quick-thought --note-type permanent
 
 # Add tags
-zkb note update my-note --add-tag important --add-tag review
+zkb -T my-kb note update my-note --add-tag important --add-tag review
 
 # Remove a tag
-zkb note update my-note --remove-tag draft
+zkb -T my-kb note update my-note --remove-tag draft
 
 # Update content
-zkb note update my-note --content "Updated content here."
+zkb -T my-kb note update my-note --content "Updated content here."
 ```
 
 ---
@@ -279,5 +291,7 @@ zkb note update my-note --content "Updated content here."
 ## See Also
 
 - [search](search.md) - Search notes
+- [retrieve](retrieve.md) - Retrieve notes by ID or slug
+- [promote](promote.md) - Promote notes to a different type
 - [tag](tag.md) - Tag operations
 - [template](template.md) - Create notes from templates

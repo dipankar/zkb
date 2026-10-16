@@ -13,43 +13,39 @@ The research workflow in zkb helps you:
 
 ## Setting Up a Research Project
 
-Create a dedicated vault or hub for your research:
+Create a dedicated tenant for your research:
 
 ```bash
-# Option 1: Dedicated vault
-zkb init phd-research
-cd phd-research
+# Create a research tenant
+zkb tenant create phd-research --description "PhD research on knowledge graphs"
 
-# Option 2: Hub note in existing vault
-zkb note create --title "Research: Knowledge Graphs" --type hub \
-  --content "# Research: Knowledge Graphs
+# Or use a structure note in an existing tenant for the project
+zkb -T my-kb note create "Research: Knowledge Graphs" --note-type structure \
+  -c "# Research: Knowledge Graphs
 
-Research project hub for knowledge graph literature.
-
-## Sources
-(links to source notes)
+Research project structure note for knowledge graph literature.
 
 ## Literature Notes
 (links to processed notes)
 
-## Analysis
+## Synthesis
 (links to synthesis notes)
 
 #research #knowledge-graphs"
 ```
 
-## Adding Sources
+## Adding Literature Notes
 
-When you find a paper or book, create a source note:
+When you find a paper or book, create a literature note with source metadata:
 
 ```bash
-zkb note create --title "Smith 2024" --type source \
-  --content "# Smith 2024
+zkb -T phd-research note create "Smith 2024 - KG Construction" \
+  --note-type literature \
+  --source-url "https://doi.org/10.1234/nature.2024.12345" \
+  --source-authors "Jane Smith, John Doe" \
+  -c "# Smith 2024 - Knowledge Graph Construction from Unstructured Text
 
-**Title:** Knowledge Graph Construction from Unstructured Text
-**Authors:** Jane Smith, John Doe
 **Published:** Nature 2024
-**DOI:** 10.1234/nature.2024.12345
 
 ## Abstract
 
@@ -59,17 +55,7 @@ This paper presents a novel approach to...
 
 Relevant to my research on automated knowledge extraction.
 
-#source #knowledge-graphs #nlp"
-```
-
-Set the bibliographic metadata:
-
-```bash
-zkb research set-source smith2024 \
-  --authors "Jane Smith, John Doe" \
-  --date "2024-03" \
-  --url "https://doi.org/10.1234/nature.2024.12345" \
-  --publisher "Nature"
+#literature #knowledge-graphs #nlp"
 ```
 
 ## The Reading Pipeline
@@ -80,13 +66,13 @@ As you work through sources, update their status:
 
 ```bash
 # When you start reading
-zkb research status smith2024 reading
+zkb -T phd-research research status smith-2024-kg-construction reading
 
 # After taking notes
-zkb research status smith2024 processed
+zkb -T phd-research research status smith-2024-kg-construction processed
 
 # After verifying and cross-referencing
-zkb research status smith2024 verified
+zkb -T phd-research research status smith-2024-kg-construction verified
 ```
 
 ### Monitor Progress
@@ -94,7 +80,7 @@ zkb research status smith2024 verified
 View your pipeline:
 
 ```bash
-zkb research pipeline
+zkb -T phd-research research pipeline
 ```
 
 ```
@@ -113,21 +99,24 @@ List sources by status:
 
 ```bash
 # What's waiting to be read?
-zkb research list --status unread
+zkb -T phd-research research list --status unread
 
 # What am I currently reading?
-zkb research list --status reading
+zkb -T phd-research research list --status reading
 ```
 
-## Taking Literature Notes
+## Taking Detailed Literature Notes
 
 For each source, create detailed literature notes:
 
 ```bash
-zkb note create --title "Smith 2024 - Key Ideas" --type literature \
-  --content "# Smith 2024 - Key Ideas
+zkb -T phd-research note create "Smith 2024 - Key Ideas" \
+  --note-type literature \
+  --source-url "https://doi.org/10.1234/nature.2024.12345" \
+  --source-authors "Jane Smith, John Doe" \
+  -c "# Smith 2024 - Key Ideas
 
-Source: [[^smith2024]]
+Source: [[^smith-2024-kg-construction]]
 
 ## Main Contribution
 
@@ -156,7 +145,7 @@ use of attention patterns for relation extraction.
 ## My Thoughts
 
 This connects to [[transformer-attention-patterns]]. The limitation
-on implicit relations is exactly what [[jones2023]] addresses.
+on implicit relations is exactly what [[jones-2023-implicit]] addresses.
 
 Could combine with [[automated-fact-checking]] for verification.
 
@@ -167,11 +156,22 @@ Could combine with [[automated-fact-checking]] for verification.
 
 ## Connections
 
-- Builds on [[vaswani2017]] attention mechanism
-- Compares to [[johnson2022]] baseline
-- Addresses gap identified in [[review2023]]
+- Builds on [[vaswani-2017-attention]] attention mechanism
+- Compares to [[johnson-2022-baseline]] baseline
+- Addresses gap identified in [[review-2023-kg]]
 
 #literature #knowledge-graphs #nlp #transformers"
+```
+
+## Promoting Literature Notes to Permanent
+
+When you have distilled a key insight from literature, promote it:
+
+```bash
+# Promote a literature note to permanent when the insight is clear
+zkb -T phd-research promote smith-2024-key-ideas \
+  --to permanent \
+  --context "Core insight: attention patterns as relation extractors"
 ```
 
 ## Building Citation Networks
@@ -179,14 +179,15 @@ Could combine with [[automated-fact-checking]] for verification.
 Use citation links (`[[^slug]]`) to track references:
 
 ```bash
-zkb note create --title "Analysis: KG Construction Methods" --type analysis \
-  --content "# Analysis: KG Construction Methods
+zkb -T phd-research note create "KG Construction Methods Comparison" \
+  --note-type permanent \
+  -c "# KG Construction Methods Comparison
 
 Comparing approaches to knowledge graph construction.
 
 ## Rule-Based Approaches
 
-Traditional methods [[^chen2018]] [[^wang2019]] use hand-crafted rules.
+Traditional methods [[^chen-2018-rules]] [[^wang-2019-patterns]] use hand-crafted rules.
 
 Pros:
 - Interpretable
@@ -198,7 +199,7 @@ Cons:
 
 ## Neural Approaches
 
-Modern methods [[^smith2024]] [[^jones2023]] use deep learning.
+Modern methods [[^smith-2024-kg-construction]] [[^jones-2023-implicit]] use deep learning.
 
 Pros:
 - Better accuracy
@@ -210,25 +211,25 @@ Cons:
 
 ## Hybrid Approaches
 
-Emerging work [[^lee2024]] combines both.
+Emerging work [[^lee-2024-hybrid]] combines both.
 
 ## My Synthesis
 
-The field is moving toward hybrid approaches. [[smith2024]] shows
-neural methods excel at extraction, while [[chen2018]] patterns
+The field is moving toward hybrid approaches. [[smith-2024-kg-construction]] shows
+neural methods excel at extraction, while [[chen-2018-rules]] patterns
 remain useful for verification.
 
-#analysis #knowledge-graphs #synthesis"
+#knowledge-graphs #synthesis"
 ```
 
 View citation networks:
 
 ```bash
 # What does this note cite?
-zkb research citations analysis-kg-construction-methods
+zkb -T phd-research research citations kg-construction-methods-comparison
 
 # What cites this source?
-zkb research citing smith2024
+zkb -T phd-research research citing smith-2024-kg-construction
 ```
 
 ## Quality Assessment
@@ -237,11 +238,11 @@ Track your confidence in sources:
 
 ```bash
 # Set confidence and reliability scores
-zkb research set-source smith2024 \
+zkb -T phd-research research set-source smith-2024-kg-construction \
   --confidence 4 \
   --reliability 5
 
-zkb research set-source blog-post-xyz \
+zkb -T phd-research research set-source blog-post-xyz \
   --confidence 2 \
   --reliability 3
 ```
@@ -262,10 +263,10 @@ When you're done with a source:
 
 ```bash
 # Archive irrelevant or fully processed sources
-zkb research archive old-paper
+zkb -T phd-research research archive old-paper
 
 # Unarchive if needed later
-zkb research archive old-paper --undo
+zkb -T phd-research research archive old-paper --undo
 ```
 
 Archived sources don't appear in pipeline views.
@@ -276,13 +277,16 @@ When writing papers or reports, your notes become invaluable:
 
 ```bash
 # Find all notes citing a source
-zkb research citing key-paper
+zkb -T phd-research research citing key-paper
 
 # Search your literature notes
-zkb search "knowledge extraction" --tag literature
+zkb -T phd-research search "knowledge extraction" --tag literature
 
 # Find connections between topics
-zkb graph path transformer-attention kg-construction
+zkb -T phd-research graph path transformer-attention kg-construction
+
+# Use synthesis to find gaps in your coverage
+zkb -T phd-research synthesize gaps
 ```
 
 ## Complete Workflow Example
@@ -291,14 +295,13 @@ zkb graph path transformer-attention kg-construction
 
 Found a relevant paper on Google Scholar.
 
-### 2. Create Source Note
+### 2. Create a Literature Note
 
 ```bash
-zkb note create --title "Recent Paper 2024" --type source
-zkb research set-source recent-paper-2024 \
-  --authors "Author Name" \
-  --date "2024" \
-  --url "https://arxiv.org/abs/..."
+zkb -T phd-research note create "Recent Paper 2024" \
+  --note-type literature \
+  --source-url "https://arxiv.org/abs/..." \
+  --source-authors "Author Name"
 ```
 
 ### 3. Queue for Reading
@@ -306,26 +309,25 @@ zkb research set-source recent-paper-2024 \
 Status is `unread` by default. View your queue:
 
 ```bash
-zkb research list --status unread
+zkb -T phd-research research list --status unread
 ```
 
 ### 4. Start Reading
 
 ```bash
-zkb research status recent-paper-2024 reading
+zkb -T phd-research research status recent-paper-2024 reading
 ```
 
 ### 5. Take Notes
 
 ```bash
-zkb note create --title "Recent Paper 2024 Notes" --type literature
-zkb note edit recent-paper-2024-notes
+zkb -T phd-research note edit recent-paper-2024
 ```
 
 ### 6. Mark Processed
 
 ```bash
-zkb research status recent-paper-2024 processed
+zkb -T phd-research research status recent-paper-2024 processed
 ```
 
 ### 7. Verify Later
@@ -333,15 +335,25 @@ zkb research status recent-paper-2024 processed
 After cross-referencing:
 
 ```bash
-zkb research status recent-paper-2024 verified
+zkb -T phd-research research status recent-paper-2024 verified
 ```
 
-### 8. Connect to Analysis
+### 8. Promote to Permanent
 
-Update your analysis notes:
+When the insight is distilled:
 
 ```bash
-zkb note edit analysis-kg-construction-methods
+zkb -T phd-research promote recent-paper-2024 \
+  --to permanent \
+  --context "Key finding: novel approach to X"
+```
+
+### 9. Connect to Existing Knowledge
+
+Update your permanent notes with new connections:
+
+```bash
+zkb -T phd-research note edit kg-construction-methods-comparison
 # Add: "Recent work [[^recent-paper-2024]] extends this by..."
 ```
 
@@ -351,53 +363,65 @@ Generate citation data:
 
 ```bash
 # JSON output for processing
-zkb --output json research citing smith2024
+zkb -T phd-research --output json research citing smith-2024-kg-construction
 
-# All sources
-zkb --output json note list --note-type source
+# All literature notes
+zkb -T phd-research --output json note list --note-type literature
+```
+
+## Use Synthesis to Stay on Top
+
+```bash
+# Full synthesis agenda for your research
+zkb -T phd-research synthesize agenda
+
+# Discover potential connections you missed
+zkb -T phd-research synthesize gaps
+
+# Check research health
+zkb -T phd-research health
 ```
 
 ## Tips for Researchers
 
-1. **Create sources early** - Even before reading, add to your queue
+1. **Create literature notes early** - Even before reading, add to your queue
 2. **Link everything** - Citations create a knowledge graph
 3. **Write in your words** - Don't just collect quotes
-4. **Use analysis notes** - Synthesize across sources
+4. **Promote when ready** - Use the fleeting-to-literature-to-permanent workflow
 5. **Track confidence** - Not all sources are equal
 6. **Process regularly** - Don't let the reading pile grow
-7. **Use hub notes** - Organize by research topic
+7. **Use structure notes** - Organize by research topic
+8. **Run health checks** - Keep your knowledge base in good shape
 
 ## Common Patterns
 
 ### Literature Review
 
 ```
-Hub: Literature Review Topic
-├── Analysis: Theme 1
-│   ├── [[^source1]] notes
-│   └── [[^source2]] notes
-├── Analysis: Theme 2
-│   ├── [[^source3]] notes
-│   └── [[^source4]] notes
-└── Synthesis: Overall findings
+Structure: Literature Review Topic
+  Permanent: Theme 1 Synthesis
+    [[^source1]] literature notes
+    [[^source2]] literature notes
+  Permanent: Theme 2 Synthesis
+    [[^source3]] literature notes
+    [[^source4]] literature notes
+  Permanent: Overall Findings
 ```
 
 ### Research Project
 
 ```
-Hub: Project Name
-├── Background
-│   └── (literature notes)
-├── Methodology
-│   └── (method analysis)
-├── Results
-│   └── (findings synthesis)
-└── Sources
-    └── (source notes)
+Structure: Project Name
+  Background
+    (literature notes)
+  Methodology
+    (permanent notes on methods)
+  Results
+    (permanent notes on findings)
 ```
 
 ## Next Steps
 
 - [Zettelkasten Tutorial](zettelkasten.md) - Core methodology
 - [Daily Notes Tutorial](daily-notes.md) - Research journaling
-- [Research CLI Reference](../cli/research.md) - All commands
+- [Research CLI Reference](../cli/research.md) - All research commands

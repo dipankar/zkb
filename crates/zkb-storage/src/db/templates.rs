@@ -10,6 +10,7 @@ use crate::error::StorageResult;
 pub struct TemplateRecord {
     pub id: String,
     pub name: String,
+    pub content: String,
     pub content_hash: String,
     pub variables: Option<String>, // JSON array
     pub description: Option<String>,
@@ -17,16 +18,19 @@ pub struct TemplateRecord {
     pub updated_at: String,
 }
 
+const TPL_COLUMNS: &str = "id, name, content, content_hash, variables, description, created_at, updated_at";
+
 impl TemplateRecord {
     fn from_row(row: &Row) -> rusqlite::Result<Self> {
         Ok(Self {
             id: row.get(0)?,
             name: row.get(1)?,
-            content_hash: row.get(2)?,
-            variables: row.get(3)?,
-            description: row.get(4)?,
-            created_at: row.get(5)?,
-            updated_at: row.get(6)?,
+            content: row.get(2)?,
+            content_hash: row.get(3)?,
+            variables: row.get(4)?,
+            description: row.get(5)?,
+            created_at: row.get(6)?,
+            updated_at: row.get(7)?,
         })
     }
 }
@@ -44,11 +48,14 @@ impl<'a> Templates<'a> {
     /// Create a new template
     pub fn create(&self, record: &TemplateRecord) -> StorageResult<()> {
         self.conn.execute(
-            "INSERT INTO templates (id, name, content_hash, variables, description, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            &format!(
+                "INSERT INTO templates ({}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                TPL_COLUMNS
+            ),
             params![
                 record.id,
                 record.name,
+                record.content,
                 record.content_hash,
                 record.variables,
                 record.description,
@@ -61,12 +68,8 @@ impl<'a> Templates<'a> {
 
     /// Get a template by name
     pub fn get_by_name(&self, name: &str) -> StorageResult<Option<TemplateRecord>> {
-        let result = self.conn.query_row(
-            "SELECT id, name, content_hash, variables, description, created_at, updated_at
-             FROM templates WHERE name = ?1",
-            params![name],
-            TemplateRecord::from_row,
-        );
+        let sql = format!("SELECT {} FROM templates WHERE name = ?1", TPL_COLUMNS);
+        let result = self.conn.query_row(&sql, params![name], TemplateRecord::from_row);
 
         match result {
             Ok(record) => Ok(Some(record)),
@@ -77,12 +80,8 @@ impl<'a> Templates<'a> {
 
     /// Get a template by ID
     pub fn get_by_id(&self, id: &str) -> StorageResult<Option<TemplateRecord>> {
-        let result = self.conn.query_row(
-            "SELECT id, name, content_hash, variables, description, created_at, updated_at
-             FROM templates WHERE id = ?1",
-            params![id],
-            TemplateRecord::from_row,
-        );
+        let sql = format!("SELECT {} FROM templates WHERE id = ?1", TPL_COLUMNS);
+        let result = self.conn.query_row(&sql, params![id], TemplateRecord::from_row);
 
         match result {
             Ok(record) => Ok(Some(record)),
@@ -93,10 +92,8 @@ impl<'a> Templates<'a> {
 
     /// List all templates
     pub fn list(&self) -> StorageResult<Vec<TemplateRecord>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, name, content_hash, variables, description, created_at, updated_at
-             FROM templates ORDER BY name"
-        )?;
+        let sql = format!("SELECT {} FROM templates ORDER BY name", TPL_COLUMNS);
+        let mut stmt = self.conn.prepare(&sql)?;
 
         let rows = stmt.query_map([], TemplateRecord::from_row)?;
 
@@ -110,11 +107,12 @@ impl<'a> Templates<'a> {
     /// Update a template
     pub fn update(&self, record: &TemplateRecord) -> StorageResult<bool> {
         let rows = self.conn.execute(
-            "UPDATE templates SET name = ?2, content_hash = ?3, variables = ?4, description = ?5, updated_at = ?6
+            "UPDATE templates SET name = ?2, content = ?3, content_hash = ?4, variables = ?5, description = ?6, updated_at = ?7
              WHERE id = ?1",
             params![
                 record.id,
                 record.name,
+                record.content,
                 record.content_hash,
                 record.variables,
                 record.description,
@@ -175,6 +173,7 @@ mod tests {
         templates.create(&TemplateRecord {
             id: "tpl-1".to_string(),
             name: "daily".to_string(),
+            content: "# {{title}}\n\nDate: {{date}}".to_string(),
             content_hash: "hash123".to_string(),
             variables: Some(r#"["title", "date"]"#.to_string()),
             description: Some("Daily note template".to_string()),
@@ -196,6 +195,7 @@ mod tests {
             templates.create(&TemplateRecord {
                 id: format!("tpl-{}", i),
                 name: format!("template-{}", i),
+                content: format!("Template content {}", i),
                 content_hash: format!("hash{}", i),
                 variables: None,
                 description: None,
@@ -216,6 +216,7 @@ mod tests {
         templates.create(&TemplateRecord {
             id: "tpl-1".to_string(),
             name: "to-delete".to_string(),
+            content: "delete me".to_string(),
             content_hash: "hash".to_string(),
             variables: None,
             description: None,

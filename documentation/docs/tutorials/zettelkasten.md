@@ -13,26 +13,32 @@ The Zettelkasten ("slip box") method was developed by German sociologist Niklas 
 
 ## Setup
 
-First, create and initialize your vault:
+First, create a tenant (isolated knowledge base) for your Zettelkasten:
 
 ```bash
-zkb init my-zettelkasten
-cd my-zettelkasten
+# Create a tenant for your knowledge base
+zkb tenant create my-zettelkasten --description "Personal Zettelkasten"
+
+# Verify it was created
+zkb tenant list
 ```
+
+All subsequent commands use the `-T` flag to target this tenant.
 
 ## Capture: Fleeting Notes
 
 When an idea strikes, capture it immediately as a fleeting note:
 
 ```bash
-zkb note create --title "Interesting thought about X" --type fleeting \
-  --content "Just read about X in article Y. Seems related to Z. Process later."
+zkb -T my-zettelkasten note create "Interesting thought about X" \
+  --note-type fleeting \
+  -c "Just read about X in article Y. Seems related to Z. Process later."
 ```
 
 Fleeting notes are:
 
 - Quick and rough
-- Temporary (to be processed)
+- Temporary (to be processed or discarded)
 - Your inbox for ideas
 
 **Practice:** Create 3 fleeting notes about topics you're interested in.
@@ -45,15 +51,31 @@ Regularly process your fleeting notes. For each one, ask:
 2. How does it connect to what I already know?
 3. Is it worth making permanent?
 
-Convert valuable fleeting notes to permanent notes:
+Use the **promote** command to convert valuable fleeting notes to permanent notes:
 
 ```bash
-# First, review fleeting notes
-zkb note list --note-type fleeting
+# Review fleeting notes
+zkb -T my-zettelkasten note list --note-type fleeting
 
-# Process one into a permanent note
-zkb note create --title "Atomic Notes Principle" --type permanent \
-  --content "Each note should capture exactly one idea. This constraint:
+# Promote a fleeting note to permanent
+zkb -T my-zettelkasten promote interesting-thought-about-x \
+  --to permanent \
+  --context "Core insight about atomic note-taking"
+
+# Or discard notes that aren't worth keeping
+zkb -T my-zettelkasten promote stale-idea --discard
+```
+
+After promoting, edit the note to refine the content:
+
+```bash
+zkb -T my-zettelkasten note edit interesting-thought-about-x
+```
+
+Make the note self-contained and add links to related notes:
+
+```markdown
+Each note should capture exactly one idea. This constraint:
 
 - Forces clarity of thought
 - Makes notes reusable as building blocks
@@ -61,13 +83,7 @@ zkb note create --title "Atomic Notes Principle" --type permanent \
 
 When a note covers multiple ideas, split it.
 
-Related: [[evergreen-notes]] | [[note-taking-principles]]"
-```
-
-Then delete or archive the original fleeting note:
-
-```bash
-zkb note delete interesting-thought-about-x
+Related: [[evergreen-notes]] | [[note-taking-principles]]
 ```
 
 ## Connect: Building the Web
@@ -75,8 +91,9 @@ zkb note delete interesting-thought-about-x
 The power of Zettelkasten is in connections. Every permanent note should link to related notes:
 
 ```bash
-zkb note create --title "Writing is Thinking" --type permanent \
-  --content "The act of writing forces engagement with ideas. You cannot write about
+zkb -T my-zettelkasten note create "Writing is Thinking" \
+  --note-type permanent \
+  -c "The act of writing forces engagement with ideas. You cannot write about
 something you don't understand [[^ahrens2017]].
 
 This supports the [[atomic-notes-principle]] - forcing one idea per note
@@ -94,13 +111,14 @@ deepens understanding.
 - Link backward (update old notes to link to new ones)
 - Use meaningful link text when helpful
 
-## Organize: Hub Notes
+## Organize: Structure Notes
 
-As your Zettelkasten grows, create hub notes (Maps of Content) as entry points:
+As your Zettelkasten grows, create structure notes (Maps of Content) as entry points:
 
 ```bash
-zkb note create --title "Knowledge Management" --type hub \
-  --content "# Knowledge Management
+zkb -T my-zettelkasten note create "Knowledge Management" \
+  --note-type structure \
+  -c "# Knowledge Management
 
 Entry point for PKM and note-taking concepts.
 
@@ -118,38 +136,32 @@ Entry point for PKM and note-taking concepts.
 - [[zkb-workflow]]
 - [[obsidian-review]]
 
-#pkm #hub"
+#pkm #structure"
 ```
 
-Hub notes:
+Structure notes:
 
 - Are mostly links
-- Provide navigation
-- Can be hierarchical (hubs linking to hubs)
+- Provide navigation and orientation
+- Can be hierarchical (structure notes linking to other structure notes)
 
 ## Research: Literature Notes
 
 When reading a book or paper, create literature notes:
 
 ```bash
-# First, create the source
-zkb note create --title "How to Take Smart Notes" --type source
-zkb research set-source how-to-take-smart-notes \
-  --authors "Sönke Ahrens" \
-  --date "2017" \
-  --publisher "CreateSpace"
-
-# Then create literature notes
-zkb note create --title "Smart Notes - Chapter 1" --type literature \
-  --content "# Smart Notes - Chapter 1
-
-Source: [[^how-to-take-smart-notes]]
+# Create a literature note with source metadata
+zkb -T my-zettelkasten note create "Smart Notes - Chapter 1" \
+  --note-type literature \
+  --source-url "https://example.com/ahrens2017" \
+  --source-authors "Sonke Ahrens" \
+  -c "# Smart Notes - Chapter 1
 
 ## Key Ideas
 
 1. Writing is not the output of thinking, it IS thinking
-2. Most note-taking systems fail because they're collector-focused
-3. The Zettelkasten flips this - it's creation-focused
+2. Most note-taking systems fail because they are collector-focused
+3. The Zettelkasten flips this - it is creation-focused
 
 ## My Thoughts
 
@@ -159,22 +171,82 @@ externalizing thought connects to [[extended-mind-thesis]].
 #literature #zettelkasten"
 ```
 
-## Discover: Explore Your Graph
+Later, promote valuable literature notes to permanent notes when you have distilled the core insight:
 
-Use zkb's graph features to discover connections:
+```bash
+zkb -T my-zettelkasten promote smart-notes-chapter-1 \
+  --to permanent \
+  --context "Distilled insight: creation over collection"
+```
+
+## Check Your Knowledge Base Health
+
+Periodically run a health check to identify issues:
+
+```bash
+zkb -T my-zettelkasten health
+```
+
+```
+Knowledge Base Health Report
+============================
+
+Score: 72 / 100
+
+Issues:
+  - 5 orphan notes (no incoming or outgoing links)
+  - 3 broken links (targets do not exist)
+  - 8 fleeting notes older than 7 days (process or discard)
+
+Suggestions:
+  - Link orphan notes to related topics
+  - Create missing link targets or fix references
+  - Process stale fleeting notes
+```
+
+Use `--score-only` for a quick numeric check:
+
+```bash
+zkb -T my-zettelkasten health --score-only
+```
+
+## Discover: Synthesis and Exploration
+
+Use zkb's synthesis features to discover connections you might have missed:
+
+```bash
+# Find notes that share tags but aren't linked (potential connections)
+zkb -T my-zettelkasten synthesize gaps
+
+# Find transitive connections (A->B->C but not A->C)
+zkb -T my-zettelkasten synthesize transitive
+
+# Random walk for serendipitous discovery
+zkb -T my-zettelkasten synthesize walk --steps 5
+
+# Full synthesis agenda
+zkb -T my-zettelkasten synthesize agenda
+
+# Find dangling references (ideas mentioned but not yet created)
+zkb -T my-zettelkasten synthesize explore
+```
+
+## Explore Your Graph
+
+Use zkb's graph features to navigate your knowledge base:
 
 ```bash
 # Find neighbors of a note
-zkb graph neighbors atomic-notes-principle --depth 2
+zkb -T my-zettelkasten graph neighbors atomic-notes-principle --depth 2
 
 # Find path between seemingly unrelated notes
-zkb graph path writing-is-thinking extended-mind-thesis
+zkb -T my-zettelkasten graph path writing-is-thinking extended-mind-thesis
 
 # Find orphans (notes that need connecting)
-zkb graph orphans
+zkb -T my-zettelkasten graph orphans
 
 # Find broken links (notes to create)
-zkb graph broken-links
+zkb -T my-zettelkasten graph broken-links
 ```
 
 ## Daily Practice
@@ -187,13 +259,14 @@ zkb graph broken-links
 
 ```bash
 # Review yesterday's captures
-zkb note list --note-type fleeting
+zkb -T my-zettelkasten note list --note-type fleeting
 
-# Process into permanent notes
-zkb note edit interesting-thought
+# Promote or discard each one
+zkb -T my-zettelkasten promote interesting-thought --to permanent
+zkb -T my-zettelkasten promote stale-note --discard
 
 # Check backlinks
-zkb backlinks atomic-notes-principle --with-context
+zkb -T my-zettelkasten backlinks atomic-notes-principle --with-context
 ```
 
 ### During the Day
@@ -201,21 +274,24 @@ zkb backlinks atomic-notes-principle --with-context
 Capture ideas as they come:
 
 ```bash
-zkb note create --title "Quick idea" --type fleeting --content "..."
+zkb -T my-zettelkasten note create "Quick idea" --note-type fleeting -c "..."
 ```
 
 ### Weekly
 
-1. Review pipeline statistics
-2. Update hub notes
-3. Process literature notes
+1. Run a health check
+2. Review synthesis suggestions
+3. Update structure notes
 
 ```bash
-# What needs processing?
-zkb research pipeline
+# How healthy is the knowledge base?
+zkb -T my-zettelkasten health
 
-# Unprocessed literature
-zkb research list --status unread
+# What connections am I missing?
+zkb -T my-zettelkasten synthesize agenda
+
+# Explore tag co-occurrences
+zkb -T my-zettelkasten synthesize tags
 ```
 
 ## Example Structure
@@ -224,33 +300,28 @@ After a month, your Zettelkasten might look like:
 
 ```
 Permanent Notes (50+)
-├── Concepts
-│   ├── atomic-notes-principle
-│   ├── writing-is-thinking
-│   └── emergence-in-complex-systems
-├── Insights
-│   ├── connection-creativity-ideas
-│   └── memory-extended-environment
-└── Arguments
-    └── why-linking-beats-tagging
+  Concepts
+    atomic-notes-principle
+    writing-is-thinking
+    emergence-in-complex-systems
+  Insights
+    connection-creativity-ideas
+    memory-extended-environment
+  Arguments
+    why-linking-beats-tagging
 
-Hub Notes (5-10)
-├── knowledge-management
-├── creativity
-└── writing
+Structure Notes (5-10)
+  knowledge-management
+  creativity
+  writing
 
 Literature Notes (20+)
-├── smart-notes-chapter-1
-├── smart-notes-chapter-2
-└── deep-work-key-ideas
-
-Source Notes (15+)
-├── ahrens2017
-├── newport2016
-└── luhmann1981
+  smart-notes-chapter-1
+  smart-notes-chapter-2
+  deep-work-key-ideas
 
 Fleeting Notes (5-10 in inbox)
-└── (always processing!)
+  (always processing!)
 ```
 
 ## Tips for Success
@@ -259,8 +330,10 @@ Fleeting Notes (5-10 in inbox)
 2. **Link generously** - When in doubt, add a link
 3. **Write for your future self** - Make notes self-contained
 4. **Trust emergence** - Structure will develop naturally
-5. **Don't over-organize** - Tags and hubs are secondary to links
+5. **Don't over-organize** - Tags and structure notes are secondary to links
 6. **Review backlinks** - They reveal unexpected connections
+7. **Use health checks** - Let zkb tell you what needs attention
+8. **Promote deliberately** - The fleeting-to-permanent workflow builds quality
 
 ## Common Mistakes
 
@@ -269,8 +342,9 @@ Fleeting Notes (5-10 in inbox)
 | Notes too long | Split into atomic pieces |
 | Too few links | Every note should have 2-3+ links |
 | Over-categorizing | Let structure emerge from links |
-| Not processing fleeting | Schedule daily processing time |
+| Not processing fleeting | Schedule daily processing time; use `promote --discard` |
 | Collecting without thinking | Write in your own words |
+| Ignoring health score | Run `zkb health` weekly |
 
 ## Next Steps
 

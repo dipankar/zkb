@@ -1,25 +1,25 @@
 # Note Types
 
-zkb implements six note types following the Zettelkasten methodology. Each type serves a specific purpose in building your knowledge base.
+zkb implements four note types following strict Zettelkasten methodology (Ahrens 2017, Kadavy 2021). Each type serves a specific purpose in building your knowledge base.
 
 ## Permanent Notes
 
-**Type identifier:** `permanent`
+**Type identifier:** `permanent` (default)
 
-Permanent notes are the core of your knowledge base. They contain refined, evergreen ideas that you've processed and written in your own words.
+Permanent notes are the core of your knowledge base. They contain refined, evergreen ideas that you have processed and written in your own words. Each permanent note captures exactly one atomic idea.
 
 **Characteristics:**
 
-- One idea per note
+- One idea per note (atomicity principle)
 - Written in your own words
 - Self-contained and context-independent
 - Heavily linked to other notes
-- Timeless - should remain relevant
+- Timeless -- should remain relevant indefinitely
 
 **Example:**
 
 ```bash
-zkb note create --title "Atomic Notes Principle" --type permanent
+zkb note create -T research --title "Atomic Notes Principle" --type permanent
 ```
 
 ```markdown
@@ -34,46 +34,57 @@ small, focused notes than few large, unfocused ones.
 Related: [[evergreen-notes]] | [[note-linking]]
 ```
 
+!!! warning "Quality gate"
+    When you create a permanent note, zkb checks for quality issues and emits warnings:
+
+    - **No outgoing links** -- permanent notes should connect to related ideas
+    - **Too long** -- notes exceeding 300 words trigger an atomicity warning
+    - **Orphan** -- no links in either direction means the note is disconnected from the graph
+
 ## Fleeting Notes
 
 **Type identifier:** `fleeting`
 
-Fleeting notes are quick captures - temporary thoughts, ideas, or observations that need processing later.
+Fleeting notes are quick captures -- temporary thoughts, ideas, or observations that need processing later. They serve as an inbox for your knowledge base.
 
 **Characteristics:**
 
 - Captured quickly, minimal formatting
-- Temporary - should be processed or deleted
+- Temporary -- should be processed or deleted
 - Raw thoughts, not refined
 - Inbox for your knowledge base
 
 **Example:**
 
 ```bash
-zkb note create --title "Idea: Graph clustering" --type fleeting \
+zkb note create -T research --title "Idea: Graph clustering" --type fleeting \
   --content "What if we could auto-detect topic clusters in the note graph?"
 ```
 
 !!! tip "Process regularly"
-    Review fleeting notes regularly. Convert valuable ideas to permanent notes, delete the rest.
+    Review fleeting notes regularly. Promote valuable ideas to literature or permanent notes, discard the rest. Fleeting notes older than 3 days trigger a staleness warning.
 
 ## Literature Notes
 
 **Type identifier:** `literature`
 
-Literature notes capture your understanding of external sources - books, papers, articles, videos.
+Literature notes capture your understanding of external sources -- books, papers, articles, videos. They are paraphrased in your own words and always reference their source.
 
 **Characteristics:**
 
 - Tied to a specific source
-- Written in your own words (not quotes)
+- Written in your own words (not direct quotes)
 - Capture the ideas that matter to you
-- Link to source notes for citations
+- Include source URL and/or authors via `--source-url` and `--source-authors`
+- Use citation links `[[^slug]]` to reference the source
 
 **Example:**
 
 ```bash
-zkb note create --title "How to Take Smart Notes - Key Ideas" --type literature
+zkb note create -T research --title "How to Take Smart Notes - Key Ideas" \
+  --type literature \
+  --source-url "https://example.com/ahrens2017" \
+  --source-authors "Sonke Ahrens"
 ```
 
 ```markdown
@@ -85,29 +96,33 @@ Ahrens argues that the Zettelkasten is not just a note-taking system but
 a thinking tool. The act of writing notes forces you to understand and
 engage with ideas.
 
-Key insight: Writing is not the output of thinking, it's the medium of
+Key insight: Writing is not the output of thinking, it is the medium of
 thinking itself.
 
 See also: [[writing-as-thinking]] | [[zettelkasten-workflow]]
 ```
 
-## Hub Notes
+!!! warning "Quality gate"
+    Literature notes without a source URL or source authors trigger a `LiteratureWithoutSource` warning.
 
-**Type identifier:** `hub`
+## Structure Notes
 
-Hub notes (also called index notes or MOCs - Maps of Content) are entry points that organize and connect related notes.
+**Type identifier:** `structure`
+
+Structure notes (also called index notes or Maps of Content) are meta-notes that organize clusters of permanent notes. They provide entry points and navigation paths through topic areas.
 
 **Characteristics:**
 
 - Mostly links to other notes
-- Provide structure and navigation
-- Entry points to topic areas
-- Can have multiple levels
+- Provide structure and navigation to topic areas
+- Entry points for browsing the knowledge base
+- Create `structure` link types to organized content
+- Can have multiple levels of hierarchy
 
 **Example:**
 
 ```bash
-zkb note create --title "Knowledge Management" --type hub
+zkb note create -T research --title "Knowledge Management" --type structure
 ```
 
 ```markdown
@@ -131,101 +146,77 @@ Entry point for personal knowledge management topics.
 - [[linking-vs-filing]]
 ```
 
-## Analysis Notes
+## Promotion Workflow
 
-**Type identifier:** `analysis`
+Notes follow a natural maturation path. zkb supports promoting notes from lower-fidelity types to higher-fidelity types:
 
-Analysis notes synthesize ideas from multiple sources. They're where you develop original thinking by combining and comparing concepts.
+```
+fleeting --> literature --> permanent
+fleeting --> permanent
+```
 
-**Characteristics:**
+The allowed promotions are:
 
-- Draw from multiple sources
-- Your own synthesis and conclusions
-- May contain comparisons, critiques
-- Higher-level thinking
+| From | To | Use case |
+|------|-----|----------|
+| `fleeting` | `literature` | Raw idea turns into source-backed notes |
+| `fleeting` | `permanent` | Raw idea refined into an atomic insight |
+| `literature` | `permanent` | Source notes distilled into your own ideas |
 
-**Example:**
+Promote a note:
 
 ```bash
-zkb note create --title "Comparing PKM Methods" --type analysis
+zkb note promote -T research my-fleeting-note --to permanent
 ```
 
-```markdown
-# Comparing PKM Methods
+Promotion records are tracked: the new note stores a `promoted_from` reference to the original note ID and a `promoted_at` timestamp. A full audit trail is kept in the `promotion_history` table.
 
-Both Zettelkasten [[^luhmann1981]] and Building a Second Brain [[^forte2022]]
-emphasize capture and connection, but differ in key ways:
+!!! note "Structure notes cannot be promoted"
+    Structure notes serve an organizational role and are not part of the promotion pipeline.
 
-| Aspect | Zettelkasten | BASB |
-|--------|--------------|------|
-| Focus | Thinking | Productivity |
-| Unit | Atomic note | Project |
-| Structure | Emergent | Predefined |
+## Folgezettel Addressing
 
-My synthesis: Use Zettelkasten principles for knowledge work, BASB's
-project organization for actionable tasks.
-```
+zkb supports Luhmann-style Folgezettel IDs for organizing thought threads. These are branching addresses that encode the position of a note within a line of reasoning.
 
-## Source Notes
+**Format:** Alternating numbers and lowercase letters.
 
-**Type identifier:** `source`
+| Folgezettel ID | Depth | Meaning |
+|----------------|-------|---------|
+| `1` | 1 | First top-level thread |
+| `1a` | 2 | First branch from note 1 |
+| `1a1` | 3 | Continuation of branch 1a |
+| `1a1b` | 4 | Second branch from 1a1 |
+| `2` | 1 | Second top-level thread |
 
-Source notes hold bibliographic and reference metadata for external sources. They're the targets of citation links.
-
-**Characteristics:**
-
-- Metadata about a source
-- Target of `[[^slug]]` citation links
-- May include URL, authors, dates
-- Research workflow tracking
-
-**Example:**
+Assign a Folgezettel ID when creating a note:
 
 ```bash
-zkb note create --title "Ahrens 2017" --type source
+zkb note create -T research --title "My Idea" --type permanent --folgezettel 1a1
 ```
 
-```markdown
-# Ahrens 2017
-
-**Title:** How to Take Smart Notes
-**Author:** Sönke Ahrens
-**Year:** 2017
-**Publisher:** CreateSpace
-
-The definitive guide to the Zettelkasten method for modern knowledge workers.
-```
-
-Set source metadata:
-
-```bash
-zkb research set-source ahrens2017 \
-  --authors "Sönke Ahrens" \
-  --date "2017" \
-  --publisher "CreateSpace"
-```
+Folgezettel IDs are unique across the tenant. A `continuation` link type connects notes in a Folgezettel sequence, forming thought threads that can be traversed in order.
 
 ## Choosing the Right Type
 
 | Scenario | Recommended Type |
 |----------|-----------------|
-| Processing a book or paper | `literature` + `source` |
 | Quick idea capture | `fleeting` |
+| Processing a book or paper | `literature` |
 | Refined, standalone insight | `permanent` |
-| Organizing a topic area | `hub` |
-| Comparing multiple sources | `analysis` |
-| Storing citation metadata | `source` |
+| Organizing a topic area | `structure` |
 
 ## Note Type in Commands
 
 Specify note type when creating:
 
 ```bash
-zkb note create --title "My Note" --type permanent
+zkb note create -T myknowledge --title "My Note" --type permanent
 ```
 
 Filter by type when listing:
 
 ```bash
-zkb note list --type fleeting
+zkb note list -T myknowledge --type fleeting
 ```
+
+The `--tenant` (or `-T`) flag selects which knowledge base to operate on. See [Storage](storage.md) for how tenants are managed.

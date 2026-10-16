@@ -4,10 +4,10 @@ zkb includes a research workflow system for tracking reading progress, managing 
 
 ## Research Status Pipeline
 
-Notes (especially source/literature types) move through a status pipeline:
+Notes (especially literature types) move through a status pipeline:
 
 ```
-unread → reading → processed → verified
+unread -> reading -> processed -> verified
 ```
 
 ### Status Definitions
@@ -23,25 +23,25 @@ unread → reading → processed → verified
 
 ```bash
 # Mark as reading
-zkb research status my-source-note reading
+zkb -T my-kb research status my-literature-note reading
 
 # Mark as processed
-zkb research status my-source-note processed
+zkb -T my-kb research status my-literature-note processed
 
 # Mark as verified
-zkb research status my-source-note verified
+zkb -T my-kb research status my-literature-note verified
 ```
 
 ### Viewing Pipeline
 
 ```bash
 # Show pipeline statistics
-zkb research pipeline
+zkb -T my-kb research pipeline
 
 # List notes by status
-zkb research list --status unread
-zkb research list --status reading
-zkb research list --status processed
+zkb -T my-kb research list --status unread
+zkb -T my-kb research list --status reading
+zkb -T my-kb research list --status processed
 ```
 
 ## Citations
@@ -61,30 +61,38 @@ Multiple sources support this: [[^paper-one]], [[^paper-two]].
 
 ```bash
 # What does this note cite? (outgoing citations)
-zkb research citations my-analysis-note
+zkb -T my-kb research citations my-note
 
 # What cites this source? (incoming citations)
-zkb research citing my-source-note
+zkb -T my-kb research citing my-literature-note
 ```
 
 ### Citation vs Regular Links
 
 | Syntax | Type | Purpose |
 |--------|------|---------|
-| `[[note]]` | Wiki link | General connection |
-| `[[^note]]` | Citation | Formal reference to source |
+| `[[note]]` | reference | General connection |
+| `[[^note]]` | citation | Formal reference to source |
 
 ## Source Metadata
 
-Track bibliographic information for source notes:
+Track bibliographic information for literature notes:
 
 ```bash
-zkb research set-source my-source-note \
+zkb -T my-kb research set-source my-literature-note \
   --url "https://example.com/paper.pdf" \
   --authors "Alice Smith, Bob Jones" \
   --date "2026-01-15" \
   --confidence 4 \
   --reliability 5
+```
+
+You can also set source metadata at creation time:
+
+```bash
+zkb -T my-kb note create "Paper: AI Ethics" --note-type literature \
+  --source-url "https://example.com/paper.pdf" \
+  --source-authors "Alice Smith, Bob Jones"
 ```
 
 ### Metadata Fields
@@ -117,57 +125,74 @@ Archive completed research to keep active lists clean:
 
 ```bash
 # Archive a note
-zkb research archive my-source-note
+zkb -T my-kb research archive my-literature-note
 
 # Unarchive
-zkb research archive my-source-note --undo
+zkb -T my-kb research archive my-literature-note --undo
 
 # List archived notes
-zkb research list --archived
+zkb -T my-kb research list --archived
+```
+
+## Promoting Notes
+
+As research matures, promote notes up the type hierarchy:
+
+```bash
+# Promote fleeting capture to literature note
+zkb -T my-kb promote my-fleeting-note --to literature \
+  --context "Added source metadata and summary"
+
+# Promote literature note to permanent insight
+zkb -T my-kb promote my-literature-note --to permanent \
+  --context "Distilled core insight from research"
+
+# Discard a fleeting note that's no longer relevant
+zkb -T my-kb promote my-note --discard
 ```
 
 ## Typical Research Workflow
 
-1. **Import/Create Source**
+1. **Create Literature Note**
    ```bash
-   zkb note create "Paper: AI Ethics" --type source
-   zkb research set-source paper-ai-ethics --url "https://..." --authors "..."
+   zkb -T my-kb note create "Paper: AI Ethics" --note-type literature \
+     --source-url "https://..." --source-authors "Smith, Jones"
    ```
 
 2. **Start Reading**
    ```bash
-   zkb research status paper-ai-ethics reading
+   zkb -T my-kb research status paper-ai-ethics reading
    ```
 
-3. **Take Literature Notes**
+3. **Take Fleeting Notes While Reading**
    ```bash
-   zkb note create "Notes on AI Ethics Paper" --type literature
-   # In content: [[^paper-ai-ethics]]
+   zkb -T my-kb note create "Thought on AI oversight" --note-type fleeting \
+     --content "AI systems need human oversight because... [[^paper-ai-ethics]]"
    ```
 
 4. **Mark Processed**
    ```bash
-   zkb research status paper-ai-ethics processed
+   zkb -T my-kb research status paper-ai-ethics processed
    ```
 
-5. **Create Permanent Notes**
+5. **Promote Insights to Permanent Notes**
    ```bash
-   zkb note create "AI systems need human oversight" --type permanent
-   # In content: Based on [[^paper-ai-ethics]], ...
+   zkb -T my-kb promote thought-on-ai-oversight --to permanent \
+     --context "Core insight from AI Ethics paper"
    ```
 
 6. **Verify and Archive**
    ```bash
-   zkb research status paper-ai-ethics verified
-   zkb research archive paper-ai-ethics
+   zkb -T my-kb research status paper-ai-ethics verified
+   zkb -T my-kb research archive paper-ai-ethics
    ```
 
 ## JSON Output
 
 ```bash
 # Pipeline stats as JSON
-zkb --output json research pipeline
+zkb -T my-kb -o json research pipeline
 
 # Citations as JSON
-zkb --output json research citations my-note
+zkb -T my-kb -o json research citations my-note
 ```

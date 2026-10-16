@@ -188,69 +188,6 @@ impl ResearchMeta {
     }
 }
 
-/// Evidence item in an analysis
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct EvidenceItem {
-    /// Citation link (e.g., "[[^source-name]]")
-    pub citation: String,
-    /// The claim being supported
-    pub claim: String,
-    /// Confidence in this evidence (1-5)
-    pub confidence: Option<u8>,
-}
-
-impl EvidenceItem {
-    pub fn new(citation: impl Into<String>, claim: impl Into<String>) -> Self {
-        Self {
-            citation: citation.into(),
-            claim: claim.into(),
-            confidence: None,
-        }
-    }
-
-    pub fn with_confidence(mut self, confidence: u8) -> Self {
-        self.confidence = Some(confidence.clamp(1, 5));
-        self
-    }
-}
-
-/// Structured analysis with thesis-evidence-conclusion format
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct AnalysisStructure {
-    /// Main thesis or argument
-    pub thesis: Option<String>,
-    /// Summary conclusion
-    pub conclusion: Option<String>,
-    /// Evidence items supporting the thesis
-    #[serde(default)]
-    pub evidence: Vec<EvidenceItem>,
-}
-
-impl AnalysisStructure {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn with_thesis(mut self, thesis: impl Into<String>) -> Self {
-        self.thesis = Some(thesis.into());
-        self
-    }
-
-    pub fn with_conclusion(mut self, conclusion: impl Into<String>) -> Self {
-        self.conclusion = Some(conclusion.into());
-        self
-    }
-
-    pub fn add_evidence(&mut self, evidence: EvidenceItem) {
-        self.evidence.push(evidence);
-    }
-
-    pub fn with_evidence(mut self, evidence: Vec<EvidenceItem>) -> Self {
-        self.evidence = evidence;
-        self
-    }
-}
-
 /// Research pipeline statistics
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct PipelineStats {
@@ -320,22 +257,6 @@ mod tests {
 
         let authors = SourceMetadata::parse_authors("  Alice ,  Bob  ");
         assert_eq!(authors, vec!["Alice", "Bob"]);
-    }
-
-    #[test]
-    fn test_analysis_structure() {
-        let analysis = AnalysisStructure::new()
-            .with_thesis("Main argument")
-            .with_conclusion("Summary")
-            .with_evidence(vec![
-                EvidenceItem::new("[[^source1]]", "Claim 1").with_confidence(4),
-                EvidenceItem::new("[[^source2]]", "Claim 2"),
-            ]);
-
-        assert_eq!(analysis.thesis, Some("Main argument".to_string()));
-        assert_eq!(analysis.conclusion, Some("Summary".to_string()));
-        assert_eq!(analysis.evidence.len(), 2);
-        assert_eq!(analysis.evidence[0].confidence, Some(4));
     }
 
     #[test]

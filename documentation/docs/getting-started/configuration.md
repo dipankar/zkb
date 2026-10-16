@@ -1,19 +1,49 @@
 # Configuration
 
-## Vault Structure
+## Multi-Tenant Architecture
 
-A zkb vault is a directory with the following structure:
+zkb uses a multi-tenant model where each **tenant** is an isolated knowledge base with its own SQLite database and pack file. Tenants are registered in a global registry.
+
+### Tenant Registry
+
+The tenant registry lives at `~/.zkb/tenants.db` (a SQLite database). It maps tenant names to their vault directories.
+
+```bash
+# Create a tenant
+zkb tenant create myproject --description "My research project"
+
+# List tenants
+zkb tenant list
+
+# Show tenant details
+zkb tenant info myproject
+
+# Delete a tenant
+zkb tenant delete myproject
+```
+
+Each tenant's data is stored under the root directory:
 
 ```
-my-vault/
-├── .zkb/
-│   ├── zkb.db           # SQLite database
-│   ├── cas/             # Content-addressed storage
-│   │   └── blobs/       # BLAKE3-hashed content
-│   └── attachments/     # Uploaded files
-├── notes/               # Markdown note files
-└── templates/           # Note templates
+~/.zkb/
+├── tenants.db              # Global tenant registry
+├── myproject/
+│   ├── vault.toml          # Vault configuration
+│   ├── zkb.db              # SQLite database (notes, links, tags, FTS5)
+│   └── attachments.pack    # Pack file for attachment data
+└── another-project/
+    ├── vault.toml
+    ├── zkb.db
+    └── attachments.pack
 ```
+
+### Root Path Resolution
+
+The root directory (where `tenants.db` and tenant vaults live) is resolved in this order:
+
+1. `--root <PATH>` command-line flag (highest priority)
+2. `ZKB_ROOT` environment variable
+3. `~/.zkb/` (default)
 
 ## Command-Line Options
 
@@ -23,25 +53,66 @@ These options apply to all commands:
 
 | Option | Description |
 |--------|-------------|
-| `--vault <PATH>` | Path to vault directory (default: current directory) |
-| `--output <FORMAT>` | Output format: `text` or `json` (default: `text`) |
+| `-T, --tenant <NAME>` | Tenant name (required for most commands) |
+| `--root <PATH>` | Root directory for tenant registry |
+| `-o, --output <FORMAT>` | Output format: `human` or `json` (default: `human`) |
 | `--verbose` | Enable debug logging |
 
 ### Environment Variables
 
 | Variable | Description |
 |----------|-------------|
-| `EDITOR` | Editor for `zkb note edit` (default: `vi`) |
-| `ZKB_VAULT` | Default vault path |
+| `ZKB_TENANT` | Default tenant name (avoids passing `-T` on every command) |
+| `ZKB_ROOT` | Root directory for tenant registry (default: `~/.zkb/`) |
+| `EDITOR` | Editor for `zkb note create -e` and `zkb note edit` (default: `vi`) |
+
+Set `ZKB_TENANT` to avoid repeating the tenant flag:
+
+```bash
+export ZKB_TENANT=myproject
+
+# These are now equivalent:
+zkb -T myproject note list
+zkb note list
+```
+
+## Vault Configuration
+
+Each tenant has a `vault.toml` file with these settings:
+
+```toml
+default_note_type = "permanent"
+fleeting_stale_days = 3
+atomicity_word_limit = 300
+```
+
+### Configuration Fields
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `default_note_type` | string | `"permanent"` | Default type when creating notes without `--note-type` |
+| `fleeting_stale_days` | integer | `3` | Days before a fleeting note is flagged as stale by `health` |
+| `atomicity_word_limit` | integer | `300` | Word count threshold for atomicity warnings in `health` |
+
+### Note Types
+
+zkb supports four note types:
+
+| Type | Purpose |
+|------|---------|
+| `permanent` | Core knowledge, well-developed ideas |
+| `fleeting` | Quick captures, to be reviewed and promoted or discarded |
+| `literature` | Notes about external sources (books, papers, articles) |
+| `structure` | Index notes that organize and link other notes |
 
 ## Output Formats
 
-### Text Output (Default)
+### Human Output (Default)
 
 Human-readable output for interactive use:
 
 ```bash
-zkb note list
+zkb -T myproject note list
 ```
 
 ```
@@ -52,10 +123,10 @@ zkb note list
 
 ### JSON Output
 
-Machine-readable output for scripting:
+Machine-readable output for scripting and AI agents:
 
 ```bash
-zkb --output json note list
+zkb -T myproject -o json note list
 ```
 
 ```json
@@ -73,6 +144,33 @@ zkb --output json note list
 }
 ```
 
+JSON output is particularly useful when piping to `jq` or when consumed by the MCP server.
+
+## Database
+
+The SQLite database (`zkb.db`) in each tenant vault stores:
+
+- Note metadata (titles, types, timestamps, slugs)
+- Note content (stored directly in the database)
+- Link relationships between notes
+- Tag associations
+- Full-text search index (FTS5)
+- Attachment metadata
+- Folgezettel parent/child relationships
+
+!!! warning "Don't edit directly"
+    Avoid modifying `zkb.db` directly. Use zkb commands to ensure consistency.
+
+## Attachment Storage
+
+Attachments are stored in a binary **pack file** (`attachments.pack`) rather than as loose files on disk. Each entry in the pack file contains:
+
+- A BLAKE3 content hash (32 bytes)
+- The data size (8 bytes)
+- The raw file data
+
+This format provides compact storage, content-addressable lookups, and easy backup. Use the `zkb attach` commands to manage attachments.
+
 ## Server Configuration
 
 The `zkb serve` command accepts these options:
@@ -87,18 +185,39 @@ The `zkb serve` command accepts these options:
 
 ```bash
 # Default: localhost only
-zkb serve
+zkb -T myproject serve
 
 # Allow external connections
-zkb serve --bind 0.0.0.0
+zkb -T myproject serve --bind 0.0.0.0
 
 # Custom port with CORS
-zkb serve --port 8080 --cors
+zkb -T myproject serve --port 8080 --cors
+```
+
+## MCP Server
+
+The MCP server runs over stdio transport for AI agent integration:
+
+```bash
+zkb -T myproject mcp
+```
+
+Configure it in Claude Desktop or other MCP-compatible clients:
+
+```json
+{
+  "mcpServers": {
+    "zkb": {
+      "command": "zkb",
+      "args": ["mcp", "-T", "myproject"]
+    }
+  }
+}
 ```
 
 ## Note Slugs
 
-Notes are identified by **slugs** - URL-friendly identifiers derived from titles:
+Notes are identified by **slugs** -- URL-friendly identifiers derived from titles:
 
 | Title | Slug |
 |-------|------|
@@ -106,62 +225,4 @@ Notes are identified by **slugs** - URL-friendly identifiers derived from titles
 | "What is Zettelkasten?" | `what-is-zettelkasten` |
 | "2024-01-15" | `2024-01-15` |
 
-Slugs must be unique within a vault.
-
-## Content Storage
-
-zkb uses content-addressed storage (CAS):
-
-1. Note content is hashed with BLAKE3
-2. The hash becomes the storage key
-3. Identical content is stored once
-4. Content integrity is verifiable
-
-This ensures:
-
-- **Deduplication** - Same content stored once
-- **Integrity** - Detect corruption or tampering
-- **Efficiency** - Fast lookups by hash
-
-## Database
-
-The SQLite database (`zkb.db`) stores:
-
-- Note metadata (titles, types, timestamps)
-- Link relationships
-- Tag associations
-- Full-text search index (FTS5)
-- Research workflow status
-
-!!! warning "Don't edit directly"
-    Avoid modifying `zkb.db` directly. Use zkb commands to ensure consistency between the database, CAS, and note files.
-
-## Templates
-
-Templates are stored in the `templates/` directory within your vault:
-
-```
-templates/
-├── daily.md
-├── meeting.md
-└── literature.md
-```
-
-Templates support variable substitution:
-
-```markdown
-# {{title}}
-
-Date: {{date}}
-Author: {{author}}
-
-## Summary
-
-{{content}}
-```
-
-Apply templates with:
-
-```bash
-zkb template apply daily --var "date=2024-01-15"
-```
+Slugs must be unique within a tenant.

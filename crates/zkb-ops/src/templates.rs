@@ -38,12 +38,13 @@ impl<'a> TemplateService<'a> {
         let id = NoteId::new().to_string();
         let variables = extract_variables(content);
 
-        let content_hash = self.vault.cas().store_string(content)?;
+        let content_hash = zkb_core::ContentHash::compute(content.as_bytes());
         let now = chrono::Utc::now().to_rfc3339();
 
         let record = TemplateRecord {
             id: id.clone(),
             name: name.to_string(),
+            content: content.to_string(),
             content_hash: content_hash.to_string(),
             variables: Some(serde_json::to_string(&variables).unwrap_or_default()),
             description: description.map(String::from),
@@ -68,9 +69,6 @@ impl<'a> TemplateService<'a> {
 
         match record {
             Some(record) => {
-                let content_hash = zkb_core::ContentHash::from_string(&record.content_hash);
-                let content = self.vault.cas().get_string(&content_hash)?;
-
                 let variables: Vec<String> = record
                     .variables
                     .and_then(|v| serde_json::from_str(&v).ok())
@@ -79,7 +77,7 @@ impl<'a> TemplateService<'a> {
                 Ok(Some(Template {
                     id: record.id,
                     name: record.name,
-                    content,
+                    content: record.content,
                     variables,
                     description: record.description,
                 }))

@@ -5,7 +5,7 @@ Research workflow management for tracking reading and source processing.
 ## Synopsis
 
 ```bash
-zkb research <SUBCOMMAND>
+zkb -T <tenant> research <SUBCOMMAND>
 ```
 
 ## Subcommands
@@ -27,7 +27,7 @@ Set the research status for a note.
 ### Synopsis
 
 ```bash
-zkb research status <NOTE> <STATUS>
+zkb -T <tenant> research status <NOTE> <STATUS>
 ```
 
 ### Arguments
@@ -40,7 +40,7 @@ zkb research status <NOTE> <STATUS>
 ### Status Workflow
 
 ```
-unread → reading → processed → verified
+unread -> reading -> processed -> verified
 ```
 
 | Status | Meaning |
@@ -54,13 +54,13 @@ unread → reading → processed → verified
 
 ```bash
 # Start reading
-zkb research status smith2024 reading
+zkb -T my-kb research status smith2024 reading
 
 # Mark as processed
-zkb research status smith2024 processed
+zkb -T my-kb research status smith2024 processed
 
 # Mark as verified
-zkb research status smith2024 verified
+zkb -T my-kb research status smith2024 verified
 ```
 
 ### Output
@@ -78,7 +78,7 @@ Archive or unarchive a note.
 ### Synopsis
 
 ```bash
-zkb research archive <NOTE> [OPTIONS]
+zkb -T <tenant> research archive <NOTE> [OPTIONS]
 ```
 
 ### Arguments
@@ -97,10 +97,10 @@ zkb research archive <NOTE> [OPTIONS]
 
 ```bash
 # Archive a note
-zkb research archive old-paper
+zkb -T my-kb research archive old-paper
 
 # Unarchive
-zkb research archive old-paper --undo
+zkb -T my-kb research archive old-paper --undo
 ```
 
 ### Output
@@ -121,7 +121,7 @@ View research pipeline statistics.
 ### Synopsis
 
 ```bash
-zkb research pipeline
+zkb -T <tenant> research pipeline
 ```
 
 ### Output
@@ -129,19 +129,19 @@ zkb research pipeline
 ```
 Research Pipeline Status:
 
-Unread:     15  ████████████████
-Reading:     3  ███
-Processed:  42  ██████████████████████████████████████████
-Verified:   28  ████████████████████████████
-Archived:   10  ██████████
-─────────────────────────────────
+Unread:     15  ################
+Reading:     3  ###
+Processed:  42  ##########################################
+Verified:   28  ############################
+Archived:   10  ##########
+-----------------------------------
 Total:      98
 ```
 
 ### JSON Output
 
 ```bash
-zkb --output json research pipeline
+zkb -T my-kb --output json research pipeline
 ```
 
 ```json
@@ -167,7 +167,7 @@ List notes by research status.
 ### Synopsis
 
 ```bash
-zkb research list [OPTIONS]
+zkb -T <tenant> research list [OPTIONS]
 ```
 
 ### Options
@@ -181,13 +181,13 @@ zkb research list [OPTIONS]
 
 ```bash
 # List unread
-zkb research list --status unread
+zkb -T my-kb research list --status unread
 
 # List what you're reading
-zkb research list --status reading
+zkb -T my-kb research list --status reading
 
 # List archived
-zkb research list --archived
+zkb -T my-kb research list --archived
 ```
 
 ### Output
@@ -211,19 +211,19 @@ Show notes that cite a specific source.
 ### Synopsis
 
 ```bash
-zkb research citing <NOTE>
+zkb -T <tenant> research citing <NOTE>
 ```
 
 ### Arguments
 
 | Argument | Description |
 |----------|-------------|
-| `<NOTE>` | Source note slug or ID |
+| `<NOTE>` | Literature note slug or ID |
 
 ### Examples
 
 ```bash
-zkb research citing smith2024
+zkb -T my-kb research citing smith2024
 ```
 
 ### Output
@@ -235,7 +235,7 @@ From: literature-review (Literature Review)
   Context: "As Smith argues [[^smith2024]], the methodology..."
   Line: 42
 
-From: my-analysis (My Analysis)
+From: my-permanent-note (My Permanent Note)
   Context: "Building on [[^smith2024|Smith's work]]..."
   Line: 15
 
@@ -245,7 +245,7 @@ From: my-analysis (My Analysis)
 ### JSON Output
 
 ```bash
-zkb --output json research citing smith2024
+zkb -T my-kb --output json research citing smith2024
 ```
 
 ```json
@@ -272,7 +272,7 @@ Show citations (outgoing references) from a note.
 ### Synopsis
 
 ```bash
-zkb research citations <NOTE>
+zkb -T <tenant> research citations <NOTE>
 ```
 
 ### Arguments
@@ -284,13 +284,13 @@ zkb research citations <NOTE>
 ### Examples
 
 ```bash
-zkb research citations my-analysis
+zkb -T my-kb research citations my-permanent-note
 ```
 
 ### Output
 
 ```
-Citations from "my-analysis":
+Citations from "my-permanent-note":
 
 [[^smith2024]] - "Smith 2024 Paper"
   Context: "Building on [[^smith2024|Smith's work]]..."
@@ -312,12 +312,12 @@ Citations from "my-analysis":
 
 ## set-source
 
-Set bibliographic metadata for a source note.
+Set bibliographic metadata for a literature note.
 
 ### Synopsis
 
 ```bash
-zkb research set-source <NOTE> [OPTIONS]
+zkb -T <tenant> research set-source <NOTE> [OPTIONS]
 ```
 
 ### Arguments
@@ -340,7 +340,7 @@ zkb research set-source <NOTE> [OPTIONS]
 
 ```bash
 # Set all metadata
-zkb research set-source smith2024 \
+zkb -T my-kb research set-source smith2024 \
   --url "https://example.com/paper.pdf" \
   --authors "Jane Smith, John Doe" \
   --date "2024-03" \
@@ -348,7 +348,7 @@ zkb research set-source smith2024 \
   --reliability 5
 
 # Set partial metadata
-zkb research set-source blog-post \
+zkb -T my-kb research set-source blog-post \
   --url "https://blog.example.com/article" \
   --confidence 2
 ```
@@ -364,12 +364,12 @@ Updated source metadata for "smith2024"
 Source metadata appears when showing a note:
 
 ```bash
-zkb note show smith2024 --meta
+zkb -T my-kb note show smith2024 --meta
 ```
 
 ```
 Title: Smith 2024 Paper
-Type: source
+Type: literature
 Status: processed
 
 Source Metadata:
@@ -384,33 +384,34 @@ Source Metadata:
 
 ## Research Workflow Example
 
-### 1. Create Source Note
+### 1. Create Literature Note
 
 ```bash
-zkb note create "Smith 2024" --type source
-zkb research set-source smith2024 \
-  --authors "Jane Smith" \
+zkb -T my-kb note create "Smith 2024" --note-type literature \
+  --source-url "https://example.com/paper" \
+  --source-authors "Jane Smith"
+zkb -T my-kb research set-source smith2024 \
   --date "2024" \
-  --url "https://example.com/paper"
+  --reliability 5
 ```
 
 ### 2. Start Reading
 
 ```bash
-zkb research status smith2024 reading
+zkb -T my-kb research status smith2024 reading
 ```
 
-### 3. Take Literature Notes
+### 3. Take Notes
 
 ```bash
-zkb note create "Smith 2024 Notes" --type literature \
+zkb -T my-kb note create "Key Ideas from Smith 2024" --note-type permanent \
   --content "Key ideas from [[^smith2024]]:\n\n1. First point\n2. Second point"
 ```
 
 ### 4. Mark Processed
 
 ```bash
-zkb research status smith2024 processed
+zkb -T my-kb research status smith2024 processed
 ```
 
 ### 5. Verify
@@ -418,13 +419,13 @@ zkb research status smith2024 processed
 After cross-referencing:
 
 ```bash
-zkb research status smith2024 verified
+zkb -T my-kb research status smith2024 verified
 ```
 
 ### 6. Track Progress
 
 ```bash
-zkb research pipeline
+zkb -T my-kb research pipeline
 ```
 
 ---
@@ -433,4 +434,4 @@ zkb research pipeline
 
 - [backlinks](search.md#backlinks) - All backlinks to a note
 - [note](note.md) - Note operations
-- [Concepts: Research](../concepts/research.md) - Research workflow concepts
+- [synthesize](synthesize.md) - Synthesis tools for connecting ideas

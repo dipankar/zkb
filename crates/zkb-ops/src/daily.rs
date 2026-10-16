@@ -67,7 +67,7 @@ impl<'a> DailyService<'a> {
 
         Ok(Some(DailyNote {
             date: date_str,
-            note_id: note.meta.id.to_string(),
+            note_id: note.note.meta.id.to_string(),
             slug,
             title,
         }))

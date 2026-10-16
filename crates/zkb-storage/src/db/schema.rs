@@ -9,7 +9,10 @@ use crate::error::{StorageError, StorageResult};
 /// Version history:
 /// - 1: Initial schema
 /// - 2: Added link_type column for citation support
-const SCHEMA_VERSION: i32 = 2;
+/// - 3: SQLite-only storage (content in DB), strict Zettelkasten types,
+///       analytics tables, promotion history
+/// - 4: Pack file attachments (pack_offset, alt_text)
+const SCHEMA_VERSION: i32 = 4;
 
 /// Database wrapper for SQLite operations
 pub struct Database {
@@ -93,11 +96,18 @@ impl Database {
 
     /// Run migrations from old_version to current
     fn migrate(&self, old_version: i32) -> StorageResult<()> {
-        // Migration from version 1 to 2: Add link_type column
-        if old_version < 2 {
+        // Note: no backward compatibility. Only v3->v4 migration supported.
+        if old_version < 3 {
+            return Err(StorageError::Migration(
+                "Database version too old. Create a new vault.".to_string()
+            ));
+        }
+
+        // Migration from version 3 to 4: Pack file attachments
+        if old_version < 4 {
             self.conn.execute_batch(r#"
-                ALTER TABLE links ADD COLUMN link_type TEXT DEFAULT 'wiki' NOT NULL;
-                CREATE INDEX IF NOT EXISTS idx_links_type ON links(link_type);
+                ALTER TABLE attachments ADD COLUMN pack_offset INTEGER;
+                ALTER TABLE attachments ADD COLUMN alt_text TEXT;
             "#)?;
         }
 
@@ -188,25 +198,33 @@ CREATE TABLE IF NOT EXISTS schema_version (
     version INTEGER NOT NULL
 );
 
--- Notes metadata table
+-- Notes table (content stored directly in SQLite)
 CREATE TABLE IF NOT EXISTS notes (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
     slug TEXT UNIQUE NOT NULL,
-    content_hash TEXT NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    content_hash TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     note_type TEXT DEFAULT 'permanent',
     source_path TEXT,
-    metadata TEXT
+    metadata TEXT,
+    folgezettel_id TEXT,
+    source_url TEXT,
+    source_authors TEXT,
+    promoted_from TEXT,
+    promoted_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_notes_slug ON notes(slug);
 CREATE INDEX IF NOT EXISTS idx_notes_type ON notes(note_type);
 CREATE INDEX IF NOT EXISTS idx_notes_created ON notes(created_at);
 CREATE INDEX IF NOT EXISTS idx_notes_updated ON notes(updated_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_notes_folgezettel ON notes(folgezettel_id)
+    WHERE folgezettel_id IS NOT NULL;
 
--- Links table (for [[wiki-links]] and [[^citations]])
+-- Links table (for [[references]] and [[^citations]])
 CREATE TABLE IF NOT EXISTS links (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
@@ -215,7 +233,7 @@ CREATE TABLE IF NOT EXISTS links (
     link_text TEXT,
     context TEXT,
     line_number INTEGER,
-    link_type TEXT DEFAULT 'wiki' NOT NULL,
+    link_type TEXT DEFAULT 'reference' NOT NULL,
     created_at TEXT NOT NULL,
     UNIQUE(source_note_id, target_slug, line_number)
 );
@@ -267,7 +285,8 @@ CREATE INDEX IF NOT EXISTS idx_sequence_items_seq ON sequence_items(sequence_id,
 CREATE TABLE IF NOT EXISTS templates (
     id TEXT PRIMARY KEY,
     name TEXT UNIQUE NOT NULL,
-    content_hash TEXT NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    content_hash TEXT NOT NULL DEFAULT '',
     variables TEXT,
     description TEXT,
     created_at TEXT NOT NULL,
@@ -281,7 +300,7 @@ CREATE TABLE IF NOT EXISTS daily_notes (
     UNIQUE(note_id)
 );
 
--- Attachments/media
+-- Attachments/media (data stored in pack file, not SQLite)
 CREATE TABLE IF NOT EXISTS attachments (
     id TEXT PRIMARY KEY,
     note_id TEXT REFERENCES notes(id) ON DELETE SET NULL,
@@ -289,6 +308,8 @@ CREATE TABLE IF NOT EXISTS attachments (
     content_hash TEXT NOT NULL,
     mime_type TEXT,
     size_bytes INTEGER NOT NULL,
+    pack_offset INTEGER,
+    alt_text TEXT,
     created_at TEXT NOT NULL
 );
 
@@ -302,6 +323,54 @@ CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(
     content,
     tags,
     tokenize='porter unicode61'
+);
+
+-- Promotion history (audit trail)
+CREATE TABLE IF NOT EXISTS promotion_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    original_note_id TEXT NOT NULL,
+    promoted_note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    from_type TEXT NOT NULL,
+    to_type TEXT NOT NULL,
+    promoted_at TEXT NOT NULL,
+    context TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_promotion_original ON promotion_history(original_note_id);
+CREATE INDEX IF NOT EXISTS idx_promotion_promoted ON promotion_history(promoted_note_id);
+
+-- Precomputed graph metrics
+CREATE TABLE IF NOT EXISTS node_metrics (
+    note_id TEXT PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
+    degree_in INTEGER DEFAULT 0,
+    degree_out INTEGER DEFAULT 0,
+    betweenness REAL DEFAULT 0.0,
+    pagerank REAL DEFAULT 0.0,
+    cluster_id INTEGER,
+    computed_at TEXT NOT NULL
+);
+
+-- Community/cluster detection results
+CREATE TABLE IF NOT EXISTS clusters (
+    cluster_id INTEGER NOT NULL,
+    note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    modularity_score REAL,
+    computed_at TEXT NOT NULL,
+    PRIMARY KEY (cluster_id, note_id)
+);
+
+-- Agent-facing connection suggestions
+CREATE TABLE IF NOT EXISTS suggestions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    target_note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    suggestion_type TEXT NOT NULL,
+    score REAL NOT NULL,
+    reason TEXT,
+    accepted_at TEXT,
+    dismissed_at TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE(source_note_id, target_note_id, suggestion_type)
 );
 "#;
 

@@ -1,6 +1,6 @@
 # Tags
 
-Tags provide a secondary way to organize and discover notes alongside links.
+Tags provide a secondary way to organize and discover notes alongside links. All tag commands require a tenant context via the `--tenant` (or `-T`) flag.
 
 ## Adding Tags
 
@@ -33,12 +33,38 @@ Tags are extracted automatically when the note is saved.
 #high-priority
 ```
 
+## Object Tags vs Topic Tags
+
+Use two categories of tags for different purposes:
+
+### Object Tags
+
+Object tags describe **what kind of thing** the note is:
+
+```markdown
+#book-notes #paper #recipe #meeting-notes #quote
+```
+
+These help filter notes by their nature regardless of subject matter.
+
+### Topic Tags
+
+Topic tags describe **what the note is about**:
+
+```markdown
+#productivity #machine-learning #philosophy #rust
+```
+
+These group notes by subject area.
+
+Combining both gives you flexible cross-cutting queries -- for example, finding all `#book-notes` about `#machine-learning`.
+
 ## Tag Commands
 
 ### List All Tags
 
 ```bash
-zkb tag list
+zkb tag list -T research
 ```
 
 Output:
@@ -54,7 +80,7 @@ reference           3
 ### Find Notes by Tag
 
 ```bash
-zkb tag notes productivity
+zkb tag notes -T research productivity
 ```
 
 Output:
@@ -69,20 +95,20 @@ Notes tagged "productivity":
 
 ### Rename a Tag
 
-Rename across all notes:
+Rename across all notes in a tenant:
 
 ```bash
-zkb tag rename old-tag new-tag
+zkb tag rename -T research old-tag new-tag
 ```
 
 This updates every note containing `#old-tag`.
 
 ### Delete a Tag
 
-Remove a tag from all notes:
+Remove a tag from all notes in a tenant:
 
 ```bash
-zkb tag delete obsolete-tag
+zkb tag delete -T research obsolete-tag
 ```
 
 ## Tags vs Links
@@ -90,13 +116,14 @@ zkb tag delete obsolete-tag
 | Aspect | Tags | Links |
 |--------|------|-------|
 | Purpose | Categorization | Connection |
-| Relationship | Note → Category | Note → Note |
+| Relationship | Note to Category | Note to Note |
 | Discovery | Browse by category | Follow connections |
 | Structure | Flat | Graph |
 
 ### When to Use Tags
 
 - Broad categories: `#productivity`, `#health`, `#work`
+- Object types: `#book-notes`, `#paper`, `#recipe`
 - Status markers: `#todo`, `#review`, `#archive`
 - Time periods: `#2024`, `#q1`
 - Project labels: `#project-alpha`
@@ -141,7 +168,7 @@ Pick a convention and stick to it:
 
 ```markdown
 # Pick one style
-#project-alpha  (kebab-case)
+#project-alpha  (kebab-case) -- recommended
 #project_alpha  (snake_case)
 #ProjectAlpha   (PascalCase)
 ```
@@ -152,7 +179,7 @@ Combine tags with search:
 
 ```bash
 # Search within tagged notes
-zkb search --tag productivity "time management"
+zkb search -T research --tag productivity "time management"
 ```
 
 ## API Access
