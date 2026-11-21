@@ -1,0 +1,15 @@
+[package]
+name = "lib_consumer"
+description = "Smoke test: external Rust program using only zkb-lib"
+version = "0.0.1"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+zkb-lib = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

@@ -11,11 +11,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use zkb_core::NoteType;
-use zkb_ops::crud::{CreateNoteRequest, NoteService, UpdateNoteRequest};
-use zkb_ops::health::HealthService;
-use zkb_ops::promote::PromoteService;
-use zkb_ops::search::SearchService;
-use zkb_ops::synthesis::SynthesisService;
+use zkb_notes::crud::{CreateNoteRequest, NoteService, UpdateNoteRequest};
+use zkb_synthesis::health::HealthService;
+use zkb_notes::promote::PromoteService;
+use zkb_search::search::SearchService;
+use zkb_synthesis::synthesis::SynthesisService;
 use zkb_storage::{TenantRegistry, Vault, resolve_root};
 
 /// MCP server for Zettelkasten Knowledge Base

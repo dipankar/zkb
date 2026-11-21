@@ -2,8 +2,8 @@
 
 use anyhow::Result;
 
-use zkb_server::run_server;
-use zkb_storage::Vault;
+use zkb_lib::zkb_server::run_server;
+use zkb_lib::zkb_storage::Vault;
 
 pub async fn run(vault: Vault, bind: &str, port: u16, cors: bool) -> Result<()> {
     println!("Starting zkb server on {}:{}", bind, port);

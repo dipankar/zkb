@@ -17,6 +17,8 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 dirs = { workspace = true }
 ulid = { workspace = true }
+fs2 = { workspace = true }
+serde_yaml = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

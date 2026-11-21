@@ -1,6 +1,8 @@
-//! Backup and restore for Zettelkasten Knowledge Base
+//! Backup and restore for Zettelkasten Knowledge Base.
 //!
 //! S3-compatible object storage with zstd compression.
+
+#![warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 pub mod error;
 pub mod service;

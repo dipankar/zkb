@@ -542,6 +542,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs2"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9564fc758e15025b46aa6643b1b77d047d1a56a1aea6e01002ac0c7026876213"
+dependencies = [
+ "libc",
+ "winapi",
+]
+
+[[package]]
 name = "futures"
 version = "0.3.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1095,6 +1105,14 @@ name = "leb128fmt"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
+
+[[package]]
+name = "lib_consumer"
+version = "0.0.1"
+dependencies = [
+ "tempfile",
+ "zkb-lib",
+]
 
 [[package]]
 name = "libc"
@@ -2743,6 +2761,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "winapi"
+version = "0.3.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c839a674fcd7a98952e593242ea400abe93992746761e38641405d28b00f419"
+dependencies = [
+ "winapi-i686-pc-windows-gnu",
+ "winapi-x86_64-pc-windows-gnu",
+]
+
+[[package]]
+name = "winapi-i686-pc-windows-gnu"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac3b87c63620426dd9b991e5ce0329eff545bccbbb34f3be09ff6fb6ab51b7b6"
+
+[[package]]
 name = "winapi-util"
 version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2750,6 +2784,12 @@ checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "winapi-x86_64-pc-windows-gnu"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
 
 [[package]]
 name = "windows-core"
@@ -3216,7 +3256,6 @@ name = "zkb-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "blake3",
  "chrono",
  "clap",
  "console",
@@ -3224,22 +3263,13 @@ dependencies = [
  "dirs",
  "indicatif",
  "mime_guess",
- "rust-embed",
  "serde",
  "serde_json",
- "serde_yaml",
  "thiserror 2.0.18",
  "tokio",
- "toml",
  "tracing",
  "tracing-subscriber",
- "zkb-api",
- "zkb-backup",
- "zkb-core",
- "zkb-mcp",
- "zkb-ops",
- "zkb-server",
- "zkb-storage",
+ "zkb-lib",
 ]
 
 [[package]]
@@ -3259,6 +3289,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "zkb-lib"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "zkb-backup",
+ "zkb-core",
+ "zkb-mcp",
+ "zkb-notes",
+ "zkb-search",
+ "zkb-server",
+ "zkb-skills",
+ "zkb-storage",
+ "zkb-synthesis",
+ "zkb-templates",
+]
+
+[[package]]
 name = "zkb-mcp"
 version = "0.1.0"
 dependencies = [
@@ -3272,12 +3322,14 @@ dependencies = [
  "tokio",
  "tracing",
  "zkb-core",
- "zkb-ops",
+ "zkb-notes",
+ "zkb-search",
  "zkb-storage",
+ "zkb-synthesis",
 ]
 
 [[package]]
-name = "zkb-ops"
+name = "zkb-notes"
 version = "0.1.0"
 dependencies = [
  "chrono",
@@ -3295,6 +3347,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "zkb-search"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.18",
+ "zkb-core",
+ "zkb-notes",
+ "zkb-storage",
+]
+
+[[package]]
 name = "zkb-server"
 version = "0.1.0"
 dependencies = [
@@ -3308,8 +3373,25 @@ dependencies = [
  "tracing",
  "zkb-api",
  "zkb-core",
- "zkb-ops",
+ "zkb-notes",
+ "zkb-search",
  "zkb-storage",
+ "zkb-synthesis",
+]
+
+[[package]]
+name = "zkb-skills"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "chrono",
+ "dirs",
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "thiserror 2.0.18",
+ "toml",
 ]
 
 [[package]]
@@ -3319,14 +3401,44 @@ dependencies = [
  "blake3",
  "chrono",
  "dirs",
+ "fs2",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tracing",
+ "ulid",
+ "zkb-core",
+]
+
+[[package]]
+name = "zkb-synthesis"
+version = "0.1.0"
+dependencies = [
+ "chrono",
  "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.18",
  "tracing",
- "ulid",
  "zkb-core",
+ "zkb-notes",
+ "zkb-storage",
+]
+
+[[package]]
+name = "zkb-templates"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "regex",
+ "rust-embed",
+ "serde",
+ "serde_yaml",
+ "thiserror 2.0.18",
 ]
 
 [[package]]

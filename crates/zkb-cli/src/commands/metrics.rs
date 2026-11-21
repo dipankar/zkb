@@ -1,25 +1,22 @@
-//! Metrics command
+//! `zkb -T <tenant> metrics …` — thin adapter over `zkb_lib::actions::metrics_compute`.
 
 use anyhow::Result;
 
-use zkb_ops::SynthesisService;
-use zkb_storage::Vault;
+use zkb_lib::actions;
+use zkb_lib::zkb_storage::Vault;
 
 use crate::cli::MetricsCommands;
 use crate::output::Output;
 
 pub fn run(vault: &Vault, action: MetricsCommands, output: &Output) -> Result<()> {
-    let service = SynthesisService::new(vault);
+    let metrics = actions::metrics_compute(vault)?.centrality;
 
     match action {
         MetricsCommands::Compute => {
-            let metrics = service.compute_centrality()?;
-
             if output.is_json() {
-                println!("{}", serde_json::to_string_pretty(&metrics)?);
+                output.data(&metrics);
                 return Ok(());
             }
-
             println!("Computed metrics for {} notes.\n", metrics.len());
             println!("{:<30} {:>6} {:>6} {:>10}", "Note", "In", "Out", "PageRank");
             println!("{}", "-".repeat(55));
@@ -33,27 +30,22 @@ pub fn run(vault: &Vault, action: MetricsCommands, output: &Output) -> Result<()
                 );
             }
         }
-
         MetricsCommands::Show { note } => {
-            // Compute if not already computed, then show for specific note
-            let metrics = service.compute_centrality()?;
-            let found = metrics.iter().find(|m| m.slug == note || m.note_id == note);
-
-            if let Some(m) = found {
-                if output.is_json() {
-                    println!("{}", serde_json::to_string_pretty(m)?);
-                    return Ok(());
+            let found = metrics
+                .iter()
+                .find(|m| m.slug == note || m.note_id == note);
+            match found {
+                Some(m) if output.is_json() => output.data(m),
+                Some(m) => {
+                    println!("=== Metrics: {} ===", m.title);
+                    println!("  In-degree:  {}", m.degree_in);
+                    println!("  Out-degree: {}", m.degree_out);
+                    println!("  PageRank:   {:.6}", m.pagerank);
+                    if let Some(c) = m.cluster_id {
+                        println!("  Cluster:    {}", c);
+                    }
                 }
-
-                println!("=== Metrics: {} ===", m.title);
-                println!("  In-degree:  {}", m.degree_in);
-                println!("  Out-degree: {}", m.degree_out);
-                println!("  PageRank:   {:.6}", m.pagerank);
-                if let Some(c) = m.cluster_id {
-                    println!("  Cluster:    {}", c);
-                }
-            } else {
-                output.error(&format!("Note not found: {}", note));
+                None => output.error(&format!("Note not found: {}", note)),
             }
         }
     }

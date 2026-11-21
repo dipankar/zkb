@@ -1,9 +1,9 @@
 //! Research workflow command implementations
 
 use anyhow::{anyhow, Result};
-use zkb_core::research::{ResearchStatus, SourceMetadata};
-use zkb_ops::ResearchService;
-use zkb_storage::Vault;
+use zkb_lib::zkb_core::research::{ResearchStatus, SourceMetadata};
+use zkb_lib::zkb_notes::ResearchService;
+use zkb_lib::zkb_storage::Vault;
 
 use crate::cli::ResearchCommands;
 use crate::output::Output;

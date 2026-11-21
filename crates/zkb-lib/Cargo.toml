@@ -1,0 +1,37 @@
+[package]
+name = "zkb-lib"
+description = "Single-dependency facade for zkb — ergonomic API for filesystem-backed knowledge bases"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+zkb-core = { workspace = true }
+zkb-storage = { workspace = true }
+zkb-notes = { workspace = true }
+zkb-search = { workspace = true }
+zkb-synthesis = { workspace = true }
+zkb-skills = { workspace = true }
+zkb-templates = { workspace = true }
+
+# Optional runtime modules (server, mcp, backup) — gated behind features so
+# library consumers who only want filesystem KB ops don't pull axum/rmcp/object_store.
+zkb-server = { workspace = true, optional = true }
+zkb-mcp = { workspace = true, optional = true }
+zkb-backup = { workspace = true, optional = true }
+
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+chrono = { workspace = true }
+
+[features]
+default = []
+server = ["dep:zkb-server"]
+mcp = ["dep:zkb-mcp"]
+backup = ["dep:zkb-backup"]
+full = ["server", "mcp", "backup"]
+
+[lints]
+workspace = true

@@ -6,11 +6,10 @@ use clap::Parser;
 mod cli;
 mod commands;
 mod output;
-mod skills;
 
 use cli::{Cli, Commands};
 use output::Output;
-use zkb_storage::{Vault, TenantRegistry, resolve_root};
+use zkb_lib::zkb_storage::{Vault, TenantRegistry, resolve_root};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -29,8 +28,12 @@ async fn main() -> Result<()> {
     // Determine if we need a vault (most commands do)
     let needs_vault = !matches!(
         cli.command,
-        Commands::Init { .. } | Commands::Tenant { .. } | Commands::Skill { .. }
-            | Commands::Backup { .. } | Commands::Mcp { .. }
+        Commands::Init { .. }
+            | Commands::Tenant { .. }
+            | Commands::Skill { .. }
+            | Commands::InstallSkill { .. }
+            | Commands::Backup { .. }
+            | Commands::Mcp { .. }
     );
 
     // Resolve vault if needed (before moving cli.command)
@@ -59,9 +62,13 @@ async fn main() -> Result<()> {
             commands::skill::run(action, &output)?;
         }
 
+        Commands::InstallSkill { force } => {
+            commands::skill::install_skill(force, &output)?;
+        }
+
         Commands::Mcp { root } => {
             let mcp_root = root.or(cli.root.clone());
-            zkb_mcp::run_mcp_server(mcp_root).await
+            zkb_lib::zkb_mcp::run_mcp_server(mcp_root).await
                 .map_err(|e| anyhow::anyhow!("MCP server error: {}", e))?;
         }
 
@@ -167,9 +174,17 @@ async fn dispatch_vault_command(command: Commands, vault: Vault, output: &Output
             commands::metrics::run(&vault, action, output)?;
         }
 
+        Commands::SyncMirror { strategy } => {
+            commands::sync_mirror::run(vault, &strategy, output)?;
+        }
+
         // These are handled in the outer match
-        Commands::Init { .. } | Commands::Tenant { .. } | Commands::Skill { .. }
-            | Commands::Backup { .. } | Commands::Mcp { .. } => {
+        Commands::Init { .. }
+        | Commands::Tenant { .. }
+        | Commands::Skill { .. }
+        | Commands::InstallSkill { .. }
+        | Commands::Backup { .. }
+        | Commands::Mcp { .. } => {
             unreachable!()
         }
     }

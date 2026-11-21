@@ -1,10 +1,9 @@
-//! Daily notes command
+//! `zkb -T <tenant> daily` — thin adapter over `zkb_lib::actions::daily`.
 
 use anyhow::Result;
-use chrono::NaiveDate;
 
-use zkb_ops::daily::DailyService;
-use zkb_storage::Vault;
+use zkb_lib::actions::{self, DailyArgs};
+use zkb_lib::zkb_storage::Vault;
 
 use crate::output::Output;
 
@@ -15,23 +14,19 @@ pub fn run(
     template: Option<&str>,
     output: &Output,
 ) -> Result<()> {
-    let service = DailyService::new(vault);
+    let result = actions::daily(
+        vault,
+        DailyArgs {
+            date: date.map(String::from),
+            template: template.map(String::from),
+            create,
+        },
+    )?;
 
-    let parsed_date = date
-        .map(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d"))
-        .transpose()?;
-
-    let result = service.get_or_create(parsed_date, template, create)?;
-
-    match result {
+    match result.daily {
         Some(daily) => {
             if output.is_json() {
-                output.data(&serde_json::json!({
-                    "date": daily.date,
-                    "note_id": daily.note_id,
-                    "slug": daily.slug,
-                    "title": daily.title
-                }));
+                output.data(&daily);
             } else {
                 println!("Daily note for {}:", daily.date);
                 println!("  Title: {}", daily.title);

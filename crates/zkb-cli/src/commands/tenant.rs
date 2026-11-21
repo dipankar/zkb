@@ -2,7 +2,7 @@
 
 use anyhow::Result;
 
-use zkb_storage::TenantRegistry;
+use zkb_lib::zkb_storage::TenantRegistry;
 
 use crate::cli::TenantCommands;
 use crate::output::Output;

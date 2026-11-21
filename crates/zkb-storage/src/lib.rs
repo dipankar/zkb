@@ -1,17 +1,32 @@
-//! Storage layer for Zettelkasten Knowledge Base
+//! Storage layer for Zettelkasten Knowledge Base.
 //!
-//! Pure SQLite-backed storage for notes, links, tags, and analytics.
-//! Multi-tenant support via TenantRegistry.
+//! SQLite-backed canonical store (`<vault>/.zkb/zkb.db`) plus the optional
+//! grep-friendly filesystem mirror at `<vault>/notes/<slug>.md`. All write
+//! operations through [`Vault`] acquire a cross-process advisory lock
+//! ([`WriteGuard`]) so concurrent CLI invocations fail fast with
+//! [`StorageError::VaultLocked`] instead of racing.
+//!
+//! Multi-tenant support via [`TenantRegistry`].
+
+#![warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 pub mod db;
 pub mod error;
+pub mod lock;
+pub mod mirror;
 pub mod pack;
 pub mod root;
+pub mod session;
+pub mod sqlite_storage;
 pub mod tenant;
 pub mod vault;
 
 pub use db::Database;
 pub use error::{StorageError, StorageResult};
+pub use lock::WriteGuard;
+pub use mirror::{DriftAction, Mirror, MirrorFrontmatter, MirrorState};
 pub use root::resolve_root;
+pub use session::{Closed, ReadSession, Reader, VaultState, WriteSession, Writer};
+pub use sqlite_storage::SqliteStorage;
 pub use tenant::{Tenant, TenantRegistry};
-pub use vault::{Vault, VaultConfig};
+pub use vault::{Vault, VaultConfig, VaultOptions};

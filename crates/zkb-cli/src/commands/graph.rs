@@ -1,53 +1,39 @@
-//! Graph commands
+//! `zkb -T <tenant> graph …` — thin adapter over the `actions::graph_*` family.
 
 use anyhow::Result;
 
-use zkb_core::Direction;
-use zkb_ops::graph::GraphService;
-use zkb_storage::Vault;
+use zkb_lib::actions::{self, GraphNeighborsArgs, GraphPathArgs};
+use zkb_lib::zkb_notes::graph::GraphService;
+use zkb_lib::zkb_storage::Vault;
 
 use crate::cli::GraphCommands;
 use crate::output::Output;
 
 pub fn run(vault: &Vault, action: GraphCommands, output: &Output) -> Result<()> {
-    let service = GraphService::new(vault);
-
     match action {
         GraphCommands::Neighbors {
             note,
             depth,
             direction,
         } => {
-            let dir = match direction.as_str() {
-                "outgoing" | "out" => Direction::Outgoing,
-                "incoming" | "in" => Direction::Incoming,
-                _ => Direction::Both,
-            };
-
-            let neighbors = service.neighbors(&note, depth, dir)?;
-
+            let neighbors = actions::graph_neighbors(
+                vault,
+                GraphNeighborsArgs {
+                    identifier: note.clone(),
+                    depth,
+                    direction: Some(direction),
+                },
+            )?
+            .neighbors;
             if output.is_json() {
-                let data: Vec<_> = neighbors
-                    .iter()
-                    .map(|n| {
-                        serde_json::json!({
-                            "id": n.id,
-                            "slug": n.slug,
-                            "title": n.title,
-                            "tags": n.tags
-                        })
-                    })
-                    .collect();
-
-                output.data(&data);
+                output.data(&neighbors);
             } else {
                 println!("Neighbors of '{}' (depth {}):\n", note, depth);
-
                 if neighbors.is_empty() {
                     println!("  No neighbors found.");
                 } else {
-                    for neighbor in &neighbors {
-                        println!("  {} - {}", neighbor.slug, neighbor.title);
+                    for n in &neighbors {
+                        println!("  {} - {}", n.slug, n.title);
                     }
                 }
             }
@@ -58,8 +44,15 @@ pub fn run(vault: &Vault, action: GraphCommands, output: &Output) -> Result<()> 
             to,
             max_length,
         } => {
-            let path = service.find_path(&from, &to, max_length)?;
-
+            let path = actions::graph_path(
+                vault,
+                GraphPathArgs {
+                    from: from.clone(),
+                    to: to.clone(),
+                    max_length,
+                },
+            )?
+            .path;
             if output.is_json() {
                 output.data(&path);
             } else {
@@ -67,69 +60,37 @@ pub fn run(vault: &Vault, action: GraphCommands, output: &Output) -> Result<()> 
                     Some(nodes) => {
                         println!("Path from '{}' to '{}':\n", from, to);
                         for (i, node) in nodes.iter().enumerate() {
-                            let prefix = if i == 0 {
-                                "  "
-                            } else {
-                                "  -> "
-                            };
+                            let prefix = if i == 0 { "  " } else { "  -> " };
                             println!("{}{} ({})", prefix, node.title, node.slug);
                         }
                     }
-                    None => {
-                        println!("No path found between '{}' and '{}'", from, to);
-                    }
+                    None => println!("No path found between '{}' and '{}'", from, to),
                 }
             }
         }
 
         GraphCommands::Orphans => {
-            let orphans = service.orphans()?;
-
+            let orphans = actions::graph_orphans(vault)?.orphans;
             if output.is_json() {
-                let data: Vec<_> = orphans
-                    .iter()
-                    .map(|n| {
-                        serde_json::json!({
-                            "id": n.id,
-                            "slug": n.slug,
-                            "title": n.title
-                        })
-                    })
-                    .collect();
-
-                output.data(&data);
+                output.data(&orphans);
             } else {
                 println!("Orphan notes (no links):\n");
-
                 if orphans.is_empty() {
                     println!("  No orphan notes found.");
                 } else {
-                    for orphan in &orphans {
-                        println!("  {} - {}", orphan.slug, orphan.title);
+                    for o in &orphans {
+                        println!("  {} - {}", o.slug, o.title);
                     }
                 }
             }
         }
 
         GraphCommands::BrokenLinks => {
-            let broken = service.broken_links()?;
-
+            let broken = actions::graph_broken_links(vault)?.broken;
             if output.is_json() {
-                let data: Vec<_> = broken
-                    .iter()
-                    .map(|b| {
-                        serde_json::json!({
-                            "source_slug": b.source_slug,
-                            "source_title": b.source_title,
-                            "target_slug": b.target_slug
-                        })
-                    })
-                    .collect();
-
-                output.data(&data);
+                output.data(&broken);
             } else {
                 println!("Broken links:\n");
-
                 if broken.is_empty() {
                     println!("  No broken links found.");
                 } else {
@@ -143,16 +104,14 @@ pub fn run(vault: &Vault, action: GraphCommands, output: &Output) -> Result<()> 
             }
         }
 
+        // Export is a CLI-specific dump (DOT/JSON for full graph) — stays as a
+        // direct service call since there's no equivalent action; not worth
+        // generalising for one entry point.
         GraphCommands::Export { format } => {
-            let graph = service.build_graph()?;
-
+            let graph = GraphService::new(vault).build_graph()?;
             match format.as_str() {
-                "dot" => {
-                    println!("{}", graph.to_dot());
-                }
-                _ => {
-                    println!("{}", serde_json::to_string_pretty(&graph.to_json())?);
-                }
+                "dot" => println!("{}", graph.to_dot()),
+                _ => println!("{}", serde_json::to_string_pretty(&graph.to_json())?),
             }
         }
     }

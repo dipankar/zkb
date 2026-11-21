@@ -161,6 +161,14 @@ pub enum Commands {
         action: SkillCommands,
     },
 
+    /// Install the zkb Claude Code skill (shortcut for `zkb skill install`)
+    #[command(name = "install-skill")]
+    InstallSkill {
+        /// Reinstall even if already installed
+        #[arg(long)]
+        force: bool,
+    },
+
     /// Knowledge base health report
     Health {
         /// Show only the score (0-100)
@@ -206,6 +214,14 @@ pub enum Commands {
     Metrics {
         #[command(subcommand)]
         action: MetricsCommands,
+    },
+
+    /// Reconcile hand-edited mirror files against the canonical SQLite store
+    #[command(name = "sync-mirror")]
+    SyncMirror {
+        /// `report` (default — list only), `overwrite`, or `import`
+        #[arg(long, default_value = "report")]
+        strategy: String,
     },
 
     /// Tenant (knowledge base) management

@@ -9,7 +9,9 @@ authors.workspace = true
 [dependencies]
 zkb-core = { workspace = true }
 zkb-storage = { workspace = true }
-zkb-ops = { workspace = true }
+zkb-notes = { workspace = true }
+zkb-search = { workspace = true }
+zkb-synthesis = { workspace = true }
 zkb-api = { workspace = true }
 axum = { workspace = true }
 tokio = { workspace = true }

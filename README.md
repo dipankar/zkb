@@ -13,15 +13,24 @@ Follows the methodology from Kadavy's *Digital Zettelkasten* (2021) and Ahrens' 
 ~/.zkb/
   tenants.db                          # tenant registry
   vaults/
-    research/.zkb/
-      zkb.db                          # SQLite (notes, links, tags, metrics)
-      attachments.pack                # compact binary pack file
-    personal/.zkb/
-      zkb.db
-      attachments.pack
+    research/
+      .zkb/
+        zkb.db                        # canonical: SQLite (notes, links, tags, metrics)
+        attachments.pack              # compact binary pack file
+        vault.lock                    # advisory cross-process write lock
+        mirror.state                  # mirror checksums for drift detection
+      notes/
+        attention.md                  # grep-friendly mirror (read-only contract)
+        transformer.md
 ```
 
-Each tenant is a fully isolated knowledge base with its own SQLite database and attachment storage. An MCP server exposes all operations as tools for AI agent integration.
+Each tenant is a fully isolated knowledge base. SQLite is the canonical store; a grep-friendly **filesystem mirror** under `notes/<slug>.md` is emitted on every library write so agents can `rg` / `cat` / read notes directly without going through SQLite. Hand-edits to the mirror are tolerated but detected as drift on the next library write.
+
+### Storage contract
+
+- **Read freely** — `rg`, `cat`, `tail`, `wc`, editors all work on `notes/*.md`. Agents and external tools should prefer filesystem reads where possible.
+- **Write through the library** — all mutations go through `zkb-lib` actions (or `NoteService` directly). The library acquires `vault.lock` for the write, updates SQLite in a transaction, then re-emits the mirror file atomically and updates `mirror.state`. Concurrent writers fail fast with `Error::VaultLocked` rather than racing.
+- **Disable mirror** — for embedded/ephemeral KBs, open with `VaultOptions { mirror: false }`.
 
 ## Quick Start
 
@@ -161,6 +170,25 @@ zkb -T <tenant> serve [--port 3847]       # HTTP REST API
 zkb mcp                                    # MCP server (stdio)
 ```
 
+### Mirror reconciliation
+
+```
+zkb -T <tenant> sync-mirror                    # report drifted slugs
+zkb -T <tenant> sync-mirror --strategy overwrite   # discard hand-edits, restore canonical
+zkb -T <tenant> sync-mirror --strategy import      # promote hand-edits into SQLite
+```
+
+When a user or agent hand-edits `<vault>/notes/<slug>.md` directly, the BLAKE3 checksum tracked in `mirror.state` no longer matches the on-disk file. `sync-mirror` lets the caller pick a reconciliation policy in bulk before triggering further library writes.
+
+### Claude Code skill
+```
+zkb install-skill [--force]                # install zkb skill to ~/.claude/skills/zkb/
+zkb skill status                           # show installed/embedded sync state
+zkb skill list                             # show embedded skill metadata
+zkb skill update                           # bring installed skill up to date
+zkb skill uninstall
+```
+
 ## MCP Server
 
 The MCP server exposes zkb as tools for AI agents via stdio transport.
@@ -225,13 +253,113 @@ The health score (0-100) measures knowledge base quality:
 | Crate | Purpose |
 |-------|---------|
 | `zkb-core` | Domain types, parsers, quality rules, metric types |
-| `zkb-storage` | SQLite vault, TenantRegistry, PackFile |
-| `zkb-ops` | Business logic: CRUD, health, synthesis, promote, folgezettel |
+| `zkb-storage` | SQLite vault, `Mirror` (filesystem mirror), `WriteGuard` (fs2 lock), `TenantRegistry`, `PackFile` |
+| `zkb-notes` | Note CRUD, attachments, promote, folgezettel, daily notes, import, user templates, graph helpers, research workflow — acquires write lock + emits mirror on writes |
+| `zkb-search` | Full-text search and multi-hop retrieval |
+| `zkb-synthesis` | Health scoring, synthesis (gaps/transitive/walk/tags), graph metrics |
+| `zkb-skills` | Embedded Claude Code skill packaging + install/manifest logic |
+| `zkb-templates` | Built-in note templates (8 defaults) with pure render API |
 | `zkb-api` | Shared HTTP request/response types |
 | `zkb-server` | Axum REST API server |
 | `zkb-backup` | S3 backup/restore with zstd compression |
 | `zkb-mcp` | MCP server (18 tools via rmcp) |
-| `zkb-cli` | CLI binary |
+| `zkb-lib` | **Single-dependency facade** for external Rust programs — `Zkb` ergonomic wrapper + `actions::*` mirroring every CLI command. Optional `server`/`mcp`/`backup` features. |
+| `zkb-cli` | CLI binary (depends only on `zkb-lib`) |
+
+## Library use (external Rust programs)
+
+External programs depend on **`zkb-lib`** alone:
+
+```toml
+[dependencies]
+zkb-lib = { git = "..." }                 # core API
+# zkb-lib = { ..., features = ["full"] }  # add when you need server/mcp/backup
+```
+
+```rust
+use zkb_lib::{actions, Zkb};
+
+// Open a tenant via the registry (default root: ~/.zkb/)
+let zkb = Zkb::open_tenant(None, "research")?;
+
+// Common path: Zkb wrapper
+let note = zkb.create_note("Attention", "Self-attention links to [[transformer]]")?;
+let hits = zkb.search("attention", 10)?;
+let report = zkb.health()?;
+
+// Or use the action layer (1:1 with CLI commands, returns Serialize-able outputs)
+let out = actions::note_create(&zkb, actions::NoteCreateArgs {
+    title: "Transformer".into(),
+    content: "Built on [[attention]]".into(),
+    tags: vec!["ai".into()],
+    ..Default::default()
+})?;
+
+// Apply a built-in template
+let applied = actions::template_apply(&zkb, actions::TemplateApplyArgs {
+    template: "meeting-notes".into(),
+    title: "Q3 review".into(),
+    vars: [("attendees".into(), "Alice, Bob".into())].into(),
+    ..Default::default()
+})?;
+```
+
+Every CLI command has a sibling `zkb_lib::actions::*` function — the CLI is a thin clap adapter on top. See `examples/lib_consumer/` for a working smoke test.
+
+### Type-state write sessions
+
+For batches of mutations, hold a `WriteSession` to acquire the cross-process lock
+once for the whole batch — the type proves at compile time that the lock is held.
+
+```rust
+use zkb_lib::Zkb;
+
+let zkb = Zkb::open_tenant(None, "research")?;
+
+let read = zkb.vault().read_session();
+let write = read.upgrade()?;          // acquires <vault>/.zkb/vault.lock
+
+// … many `actions::*` mutation calls within the same lock context …
+
+drop(write);                            // releases the lock
+```
+
+For one-shot writes, the existing `actions::*` / `Zkb::*` methods still work fine
+— they acquire the lock internally. The session API is for callers who want the
+explicit batched lifecycle (`Closed → Reader → Writer → Reader → …`).
+
+### Backend-portable reads via `zkb-core::Storage`
+
+For consumers who want code that works against multiple backends (SQLite today,
+in-memory for tests, a remote API tomorrow), `zkb-core` defines three read
+traits — [`NoteRepository`], [`LinkGraph`], [`SearchIndex`] — plus the
+super-trait `Storage`. The default implementation, `zkb_storage::SqliteStorage`,
+ships with the workspace; alternative backends only need to implement the
+traits.
+
+```rust
+use zkb_lib::Zkb;
+use zkb_lib::zkb_core::{NoteQuery, NoteRepository, SearchIndex};
+
+let zkb = Zkb::open_tenant(None, "research")?;
+let storage = zkb.storage();   // -> impl NoteRepository + LinkGraph + SearchIndex
+
+// Generic over backend
+fn audit<S: NoteRepository + SearchIndex>(s: &S) -> anyhow::Result<()> {
+    let total = NoteRepository::count(s, &NoteQuery::default())?;
+    let stale = SearchIndex::count(s, "TODO")?;
+    println!("notes: {total}, TODOs: {stale}");
+    Ok(())
+}
+audit(&storage)?;
+```
+
+Mutations stay through `Zkb`/`actions::*` — those hold the cross-process lock
+and mirror invariants and aren't part of the trait surface.
+
+### Built-in templates
+
+Eight defaults ship in `zkb-templates`: `permanent`, `literature`, `fleeting`, `structure`, `daily`, `meeting-notes`, `decision-record`, `project-plan`. Run `zkb -T <tenant> template list` to see them; user-authored templates in the vault SQLite shadow built-ins of the same name.
 
 ## Building
 

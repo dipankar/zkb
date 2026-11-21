@@ -17,6 +17,7 @@ pub mod search;
 pub mod serve;
 pub mod skill;
 pub mod stats;
+pub mod sync_mirror;
 pub mod synthesize;
 pub mod tag;
 pub mod template;

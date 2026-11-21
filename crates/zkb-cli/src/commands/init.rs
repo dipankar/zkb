@@ -4,7 +4,7 @@ use std::path::Path;
 
 use anyhow::Result;
 
-use zkb_storage::{Vault, VaultConfig};
+use zkb_lib::zkb_storage::{Vault, VaultConfig};
 
 use crate::output::Output;
 

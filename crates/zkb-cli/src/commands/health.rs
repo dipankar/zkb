@@ -1,38 +1,44 @@
-//! Health command
+//! `zkb -T <tenant> health` — thin adapter over `zkb_lib::actions::health`.
 
 use anyhow::Result;
 
-use zkb_ops::HealthService;
-use zkb_storage::Vault;
+use zkb_lib::actions::{self, HealthArgs};
+use zkb_lib::zkb_storage::Vault;
 
 use crate::output::Output;
 
 pub fn run(vault: &Vault, score_only: bool, output: &Output) -> Result<()> {
-    let service = HealthService::new(vault);
-    let report = service.check_all()?;
+    let result = actions::health(vault, HealthArgs { score_only })?;
 
     if score_only {
         if output.is_json() {
-            println!("{}", serde_json::json!({ "score": report.score }));
+            output.data(&serde_json::json!({ "score": result.score }));
         } else {
-            println!("{}", report.score);
+            println!("{}", result.score);
         }
         return Ok(());
     }
 
+    let report = match result.report {
+        Some(r) => r,
+        None => return Ok(()),
+    };
+
     if output.is_json() {
-        println!("{}", serde_json::to_string_pretty(&report)?);
+        output.data(&report);
         return Ok(());
     }
 
-    // Human-readable output
     println!("=== Zettelkasten Health Report ===");
     println!("Score: {}/100\n", report.score);
 
     if !report.stale_fleeting.is_empty() {
         println!("Stale Fleeting Notes:");
         for s in &report.stale_fleeting {
-            println!("  WARNING: \"{}\" ({} days old) - process or discard", s.note.slug, s.age_days);
+            println!(
+                "  WARNING: \"{}\" ({} days old) - process or discard",
+                s.note.slug, s.age_days
+            );
         }
         println!();
     }
@@ -64,12 +70,14 @@ pub fn run(vault: &Vault, score_only: bool, output: &Output) -> Result<()> {
     if !report.atomicity_violations.is_empty() {
         println!("Atomicity Violations:");
         for v in &report.atomicity_violations {
-            println!("  INFO: \"{}\" - {} words (limit: {})", v.note.slug, v.word_count, v.limit);
+            println!(
+                "  INFO: \"{}\" - {} words (limit: {})",
+                v.note.slug, v.word_count, v.limit
+            );
         }
         println!();
     }
 
-    // Connectivity stats
     let c = &report.connectivity;
     println!("Connectivity Stats:");
     println!("  Total notes: {}", c.total_notes);

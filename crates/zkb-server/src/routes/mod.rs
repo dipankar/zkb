@@ -14,7 +14,8 @@ use serde::Deserialize;
 
 use zkb_api::{ApiResponse, response::*};
 use zkb_core::research::{ResearchStatus, SourceMetadata};
-use zkb_ops::{crud::NoteService, search::SearchService, AttachmentService, ResearchService};
+use zkb_notes::{crud::NoteService, AttachmentService, ResearchService};
+use zkb_search::search::SearchService;
 
 use crate::state::AppState;
 
@@ -141,7 +142,7 @@ async fn create_note(
     let service = NoteService::new(&vault);
 
     let note = service
-        .create(zkb_ops::crud::CreateNoteRequest {
+        .create(zkb_notes::crud::CreateNoteRequest {
             title: body.title,
             content: body.content,
             tags: body.tags,

@@ -1,0 +1,24 @@
+[package]
+name = "zkb-synthesis"
+description = "Health scoring, synthesis (gaps, transitive, walk, tag co-occurrence), graph metrics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+zkb-core = { workspace = true }
+zkb-storage = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+rusqlite = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+zkb-notes = { workspace = true }
+
+[lints]
+workspace = true

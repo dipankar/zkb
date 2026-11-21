@@ -1,0 +1,18 @@
+[package]
+name = "zkb-templates"
+description = "Built-in note templates for zkb (pure render API, no I/O)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_yaml = { workspace = true }
+chrono = { workspace = true }
+regex = { workspace = true }
+rust-embed = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

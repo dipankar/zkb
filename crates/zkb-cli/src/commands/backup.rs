@@ -2,8 +2,8 @@
 
 use anyhow::Result;
 
-use zkb_backup::{BackupService, S3Config, parse_s3_url};
-use zkb_storage::{TenantRegistry, Vault};
+use zkb_lib::zkb_backup::{BackupService, S3Config, parse_s3_url};
+use zkb_lib::zkb_storage::{TenantRegistry, Vault};
 
 use crate::cli::BackupCommands;
 use crate::output::Output;

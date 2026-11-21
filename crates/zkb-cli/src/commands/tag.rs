@@ -1,9 +1,14 @@
-//! Tag commands
+//! `zkb -T <tenant> tag …` — thin adapter over `actions::tag_*`.
+//!
+//! `Notes` and `Delete` don't have action equivalents yet (notes-by-tag is
+//! covered by `note_list --tag`; tag delete is rare); they fall back to the
+//! Vault accessor.
 
 use anyhow::Result;
 
-use zkb_ops::crud::NoteService;
-use zkb_storage::Vault;
+use zkb_lib::actions::{self, TagListArgs, TagRenameArgs};
+use zkb_lib::zkb_notes::crud::NoteService;
+use zkb_lib::zkb_storage::Vault;
 
 use crate::cli::TagCommands;
 use crate::output::Output;
@@ -11,45 +16,25 @@ use crate::output::Output;
 pub fn run(vault: &Vault, action: TagCommands, output: &Output) -> Result<()> {
     match action {
         TagCommands::List { by_count } => {
-            let tags = if by_count {
-                vault.db().tags().list_with_counts()?
-            } else {
-                vault
-                    .db()
-                    .tags()
-                    .list()?
-                    .into_iter()
-                    .map(|t| zkb_storage::db::TagWithCount {
-                        id: t.id,
-                        name: t.name,
-                        count: 0,
-                    })
-                    .collect()
-            };
-
+            let tags = actions::tag_list(
+                vault,
+                TagListArgs {
+                    with_counts: by_count,
+                },
+            )?
+            .tags;
             if output.is_json() {
-                let data: Vec<_> = tags
-                    .iter()
-                    .map(|t| {
-                        serde_json::json!({
-                            "name": t.name,
-                            "count": t.count
-                        })
-                    })
-                    .collect();
-
-                output.data(&data);
+                output.data(&tags);
             } else {
                 println!("Tags:\n");
-
                 if tags.is_empty() {
                     println!("  No tags found.");
                 } else {
-                    for tag in &tags {
+                    for t in &tags {
                         if by_count {
-                            println!("  #{} ({})", tag.name, tag.count);
+                            println!("  #{} ({})", t.name, t.note_count);
                         } else {
-                            println!("  #{}", tag.name);
+                            println!("  #{}", t.name);
                         }
                     }
                 }
@@ -57,6 +42,7 @@ pub fn run(vault: &Vault, action: TagCommands, output: &Output) -> Result<()> {
         }
 
         TagCommands::Notes { tag } => {
+            // No action equivalent; query the vault directly via the accessor.
             let note_ids = vault.db().tags().get_notes(&tag)?;
             let service = NoteService::new(vault);
 
@@ -74,7 +60,6 @@ pub fn run(vault: &Vault, action: TagCommands, output: &Output) -> Result<()> {
                 output.data(&notes);
             } else {
                 println!("Notes with #{}:\n", tag);
-
                 if note_ids.is_empty() {
                     println!("  No notes found with this tag.");
                 } else {
@@ -88,7 +73,14 @@ pub fn run(vault: &Vault, action: TagCommands, output: &Output) -> Result<()> {
         }
 
         TagCommands::Rename { old, new } => {
-            if vault.db().tags().rename(&old, &new)? {
+            let result = actions::tag_rename(
+                vault,
+                TagRenameArgs {
+                    old: old.clone(),
+                    new: new.clone(),
+                },
+            )?;
+            if result.renamed {
                 output.success(&format!("Renamed tag #{} to #{}", old, new));
             } else {
                 output.error(&format!("Tag not found: #{}", old));
@@ -96,6 +88,7 @@ pub fn run(vault: &Vault, action: TagCommands, output: &Output) -> Result<()> {
         }
 
         TagCommands::Delete { tag } => {
+            // No action; direct accessor.
             if vault.db().tags().delete(&tag)? {
                 output.success(&format!("Deleted tag #{}", tag));
             } else {

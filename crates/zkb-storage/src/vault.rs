@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::db::Database;
 use crate::error::{StorageError, StorageResult};
+use crate::lock::{lock_path_for, WriteGuard};
+use crate::mirror::Mirror;
 
 /// Vault configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -37,16 +39,48 @@ impl Default for VaultConfig {
     }
 }
 
-/// Unified vault interface (SQLite-only storage)
+/// Open-time options that affect filesystem-side behaviour.
+///
+/// Defaults emit a grep-friendly mirror under `<root>/notes/<slug>.md` on every
+/// note write. Set `mirror = false` to skip mirror emission (e.g. for embedded
+/// or ephemeral KBs where SQLite is the only consumer).
+#[derive(Debug, Clone, Copy)]
+pub struct VaultOptions {
+    pub mirror: bool,
+}
+
+impl Default for VaultOptions {
+    fn default() -> Self {
+        Self { mirror: true }
+    }
+}
+
+/// Unified vault interface.
+///
+/// Wraps SQLite for canonical metadata + the optional filesystem mirror for
+/// agents that want to grep notes directly. Acquires a cross-process advisory
+/// write lock for the duration of any [`Self::lock_for_write`] call so
+/// concurrent CLI invocations fail fast rather than corrupting state.
 pub struct Vault {
     root: PathBuf,
     config: VaultConfig,
     db: Database,
+    options: VaultOptions,
+    mirror: Option<Mirror>,
 }
 
 impl Vault {
-    /// Initialize a new vault at the given path
+    /// Initialize a new vault at the given path with default options.
     pub fn init(path: impl AsRef<Path>, config: VaultConfig) -> StorageResult<Self> {
+        Self::init_with(path, config, VaultOptions::default())
+    }
+
+    /// Initialize a new vault with explicit options (`mirror`, etc.).
+    pub fn init_with(
+        path: impl AsRef<Path>,
+        config: VaultConfig,
+        options: VaultOptions,
+    ) -> StorageResult<Self> {
         let root = path.as_ref().to_path_buf();
         let zkb_dir = root.join(".zkb");
 
@@ -54,22 +88,35 @@ impl Vault {
             return Err(StorageError::AlreadyExists(root.display().to_string()));
         }
 
-        // Create .zkb directory
         fs::create_dir_all(&zkb_dir)?;
-
-        // Initialize database
         let db = Database::open(zkb_dir.join("zkb.db"))?;
 
-        // Write config
         let config_path = zkb_dir.join("config.toml");
         let config_str = toml_string(&config)?;
         fs::write(&config_path, config_str)?;
 
-        Ok(Self { root, config, db })
+        let mirror = if options.mirror {
+            Some(Mirror::new(&root))
+        } else {
+            None
+        };
+
+        Ok(Self {
+            root,
+            config,
+            db,
+            options,
+            mirror,
+        })
     }
 
-    /// Open an existing vault
+    /// Open an existing vault with default options.
     pub fn open(path: impl AsRef<Path>) -> StorageResult<Self> {
+        Self::open_with(path, VaultOptions::default())
+    }
+
+    /// Open with explicit options.
+    pub fn open_with(path: impl AsRef<Path>, options: VaultOptions) -> StorageResult<Self> {
         let root = path.as_ref().to_path_buf();
         let zkb_dir = root.join(".zkb");
 
@@ -77,7 +124,6 @@ impl Vault {
             return Err(StorageError::NotInitialized);
         }
 
-        // Load config
         let config_path = zkb_dir.join("config.toml");
         let config = if config_path.exists() {
             let config_str = fs::read_to_string(&config_path)?;
@@ -86,10 +132,21 @@ impl Vault {
             VaultConfig::default()
         };
 
-        // Open database (schema migration happens automatically)
         let db = Database::open(zkb_dir.join("zkb.db"))?;
 
-        Ok(Self { root, config, db })
+        let mirror = if options.mirror {
+            Some(Mirror::new(&root))
+        } else {
+            None
+        };
+
+        Ok(Self {
+            root,
+            config,
+            db,
+            options,
+            mirror,
+        })
     }
 
     /// Check if a path contains a valid vault
@@ -115,6 +172,54 @@ impl Vault {
     /// Get the database
     pub fn db(&self) -> &Database {
         &self.db
+    }
+
+    /// Borrow the optional filesystem mirror writer.
+    pub fn mirror(&self) -> Option<&Mirror> {
+        self.mirror.as_ref()
+    }
+
+    /// Get a backend-agnostic read view over the vault's data.
+    ///
+    /// Returns a [`SqliteStorage`] that implements [`zkb_core::Storage`]
+    /// (i.e. [`NoteRepository`](zkb_core::NoteRepository) +
+    /// [`LinkGraph`](zkb_core::LinkGraph) +
+    /// [`SearchIndex`](zkb_core::SearchIndex)). Use this entry point when you
+    /// want code that's portable across backends — the canonical SQLite store
+    /// today, an in-memory test fixture tomorrow, a remote API after that.
+    pub fn storage(&self) -> crate::SqliteStorage<'_> {
+        crate::SqliteStorage::new(&self.db)
+    }
+
+    /// Vault open-time options.
+    pub fn options(&self) -> VaultOptions {
+        self.options
+    }
+
+    /// Acquire a cross-process advisory write lock on this vault. Drop the
+    /// returned guard to release. Fails fast with [`StorageError::VaultLocked`]
+    /// when another process holds the lock.
+    pub fn lock_for_write(&self) -> StorageResult<WriteGuard> {
+        WriteGuard::acquire(&lock_path_for(&self.root))
+    }
+
+    /// Same as [`Self::lock_for_write`] but blocks until the lock is available.
+    pub fn lock_for_write_blocking(&self) -> StorageResult<WriteGuard> {
+        WriteGuard::acquire_blocking(&lock_path_for(&self.root))
+    }
+
+    /// Open a read-only session — type-state evidence that you only need
+    /// non-mutating access. See [`crate::session`] for the lifecycle diagram.
+    pub fn read_session(&self) -> crate::session::ReadSession<'_> {
+        crate::session::ReadSession::new(self)
+    }
+
+    /// Open a write session — acquires the cross-process advisory lock and
+    /// holds it for the lifetime of the returned value. Use this when batching
+    /// many writes together to avoid the per-call lock acquisition overhead.
+    /// Drop the returned value to release the lock.
+    pub fn write_session(&self) -> StorageResult<crate::session::WriteSession<'_>> {
+        crate::session::WriteSession::acquire(self)
     }
 
     /// Update vault configuration

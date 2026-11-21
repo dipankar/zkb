@@ -1,4 +1,10 @@
-//! Core domain types and parsers for Zettelkasten Knowledge Base
+//! Core domain types and parsers for Zettelkasten Knowledge Base.
+//!
+//! Library crate — public functions return `Result<T, CoreError>`. Lints below
+//! flag any new `.unwrap()` / `.expect()` / `panic!` introduced into library
+//! paths so they can be replaced with proper error propagation.
+
+#![warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 pub mod error;
 pub mod graph;
@@ -8,9 +14,13 @@ pub mod note;
 pub mod parser;
 pub mod quality;
 pub mod research;
+pub mod storage;
 pub mod tag;
 
 pub use error::CoreError;
+pub use storage::{
+    LinkGraph, NoteQuery, NoteRepository, NoteSummary, SearchHit, SearchIndex, Storage,
+};
 pub use graph::{Direction, GraphEdge, GraphNode, NoteGraph};
 pub use link::{LinkType, WikiLink};
 pub use note::{ContentHash, Folgezettel, Note, NoteId, NoteMeta, NoteType, Slug};

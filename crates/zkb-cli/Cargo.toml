@@ -11,13 +11,11 @@ name = "zkb"
 path = "src/main.rs"
 
 [dependencies]
-zkb-core = { workspace = true }
-zkb-storage = { workspace = true }
-zkb-ops = { workspace = true }
-zkb-api = { workspace = true }
-zkb-server = { workspace = true }
-zkb-backup = { workspace = true }
-zkb-mcp = { workspace = true }
+# Single internal dependency: the zkb-lib facade re-exports every domain type
+# the CLI needs (zkb_core, zkb_storage, zkb_ops, zkb_skills, zkb_templates,
+# zkb_server, zkb_mcp, zkb_backup) under the `full` feature set.
+zkb-lib = { workspace = true, features = ["full"] }
+
 clap = { workspace = true }
 tokio = { workspace = true }
 serde = { workspace = true }
@@ -32,10 +30,6 @@ console = { workspace = true }
 indicatif = { workspace = true }
 dirs = { workspace = true }
 mime_guess = { workspace = true }
-rust-embed = { workspace = true }
-toml = { workspace = true }
-blake3 = { workspace = true }
-serde_yaml = { workspace = true }
 
 [lints]
 workspace = true
