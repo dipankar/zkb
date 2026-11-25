@@ -4,6 +4,7 @@ pub mod attach;
 pub mod backlinks;
 pub mod backup;
 pub mod daily;
+pub mod git;
 pub mod graph;
 pub mod health;
 pub mod import;

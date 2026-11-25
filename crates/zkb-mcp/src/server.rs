@@ -163,6 +163,20 @@ pub struct PromoteParams {
     pub context: Option<String>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct GitReconcileParams {
+    /// Tenant name
+    pub tenant: String,
+    /// Strategy: report, import (default), or overwrite
+    pub strategy: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct GitStatusParams {
+    /// Tenant name
+    pub tenant: String,
+}
+
 // === Tool implementations ===
 
 #[tool_router(router = tool_router)]
@@ -466,6 +480,60 @@ impl ZkbMcpServer {
             Ok(metrics) => serde_json::to_string_pretty(&metrics).unwrap_or_default(),
             Err(e) => format!("Error: {e}"),
         }
+    }
+
+    /// Reconcile vault after git operations
+    #[tool(description = "Reconcile the vault after git checkout/merge/pull. Strategies: report, import, overwrite")]
+    pub async fn git_reconcile(&self, params: Parameters<GitReconcileParams>) -> String {
+        let p = params.0;
+        let vault = match self.open_vault(&p.tenant) {
+            Ok(v) => v,
+            Err(e) => return format!("Error: {e}"),
+        };
+        let guard = match zkb_git::GitVaultGuard::new(&vault) {
+            Ok(g) => g,
+            Err(e) => return format!("Error: {e}"),
+        };
+        let strategy = match p.strategy.as_deref() {
+            Some("report") => zkb_git::GitReconcileStrategy::Report,
+            Some("overwrite") => zkb_git::GitReconcileStrategy::Overwrite,
+            _ => zkb_git::GitReconcileStrategy::Import,
+        };
+        match guard.reconcile(strategy) {
+            Ok(report) => serde_json::to_string_pretty(&serde_json::json!({
+                "strategy": format!("{:?}", report.strategy).to_lowercase(),
+                "imported": report.imported,
+                "overwritten": report.overwritten,
+                "skipped_conflicts": report.skipped_conflicts,
+                "errors": report.errors,
+            })).unwrap_or_default(),
+            Err(e) => format!("Error: {e}"),
+        }
+    }
+
+    /// Get git status for the vault
+    #[tool(description = "Show git status for the vault: branch, commit, clean/dirty, drift count, conflict count")]
+    pub async fn git_status(&self, params: Parameters<GitStatusParams>) -> String {
+        let p = params.0;
+        let vault = match self.open_vault(&p.tenant) {
+            Ok(v) => v,
+            Err(e) => return format!("Error: {e}"),
+        };
+        let guard = match zkb_git::GitVaultGuard::new_optional(&vault) {
+            Ok(g) => g,
+            Err(e) => return format!("Error: {e}"),
+        };
+        let ctx = guard.context();
+        let drift = guard.detect_git_drift().unwrap_or_default();
+        let conflicts = guard.check_conflicts().unwrap_or_default();
+        serde_json::to_string_pretty(&serde_json::json!({
+            "is_git_repo": ctx.is_git_repo(),
+            "branch": ctx.current_branch(),
+            "commit": ctx.head_commit(),
+            "clean": ctx.is_clean(),
+            "drift_count": drift.len(),
+            "conflict_count": conflicts.len(),
+        })).unwrap_or_default()
     }
 }
 

@@ -15,6 +15,7 @@ members = [
     "crates/zkb-skills",
     "crates/zkb-templates",
     "crates/zkb-lib",
+    "crates/zkb-git",
     "examples/lib_consumer",
 ]
 
@@ -99,6 +100,9 @@ tempfile = "3"
 # Cross-process file locks (advisory) for vault write safety
 fs2 = "0.4"
 
+# Git integration
+git2 = "0.19"
+
 # Internal crates
 zkb-core = { path = "crates/zkb-core" }
 zkb-storage = { path = "crates/zkb-storage" }
@@ -112,6 +116,7 @@ zkb-mcp = { path = "crates/zkb-mcp" }
 zkb-skills = { path = "crates/zkb-skills" }
 zkb-templates = { path = "crates/zkb-templates" }
 zkb-lib = { path = "crates/zkb-lib" }
+zkb-git = { path = "crates/zkb-git" }
 
 # MCP
 rmcp = { version = "1.3", features = ["server", "transport-io", "macros"] }

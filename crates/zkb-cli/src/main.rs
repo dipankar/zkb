@@ -178,6 +178,10 @@ async fn dispatch_vault_command(command: Commands, vault: Vault, output: &Output
             commands::sync_mirror::run(vault, &strategy, output)?;
         }
 
+        Commands::Git { action } => {
+            commands::git::run(&vault, action, output)?;
+        }
+
         // These are handled in the outer match
         Commands::Init { .. }
         | Commands::Tenant { .. }

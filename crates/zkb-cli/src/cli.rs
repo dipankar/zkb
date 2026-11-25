@@ -242,6 +242,12 @@ pub enum Commands {
         #[command(subcommand)]
         action: BackupCommands,
     },
+
+    /// Git-aware vault operations
+    Git {
+        #[command(subcommand)]
+        action: GitCommands,
+    },
 }
 
 #[derive(Subcommand)]
@@ -758,6 +764,22 @@ pub enum SkillCommands {
         /// Output directory
         output: PathBuf,
     },
+}
+
+#[derive(Subcommand)]
+pub enum GitCommands {
+    /// Reconcile vault after git operations
+    Reconcile {
+        /// Strategy: report, import, or overwrite
+        #[arg(long, default_value = "import")]
+        strategy: String,
+    },
+
+    /// Show git status for the vault
+    Status,
+
+    /// Initialize git integration (.gitignore)
+    Init,
 }
 
 #[derive(Subcommand)]

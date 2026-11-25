@@ -56,6 +56,9 @@ pub use zkb_mcp;
 #[cfg(feature = "backup")]
 pub use zkb_backup;
 
+#[cfg(feature = "git")]
+pub use zkb_git;
+
 pub mod actions;
 mod error;
 mod zkb;
@@ -71,6 +74,11 @@ pub use zkb::Zkb;
 /// internally; this is the explicit, batched alternative.
 pub use zkb_storage::session;
 pub use zkb_storage::{ReadSession, WriteSession};
+
+#[cfg(feature = "git")]
+pub use zkb_git::{
+    GitContext, GitDriftInfo, GitReconcileReport, GitReconcileStrategy, GitVaultGuard,
+};
 
 pub type Result<T> = std::result::Result<T, Error>;
 

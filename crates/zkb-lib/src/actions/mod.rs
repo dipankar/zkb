@@ -11,6 +11,7 @@
 pub mod attach;
 pub mod backlinks;
 pub mod daily;
+pub mod git;
 pub mod graph;
 pub mod health;
 pub mod note;
@@ -60,5 +61,9 @@ pub use template::{
 pub use tenant::{
     tenant_create, tenant_delete, tenant_list, TenantCreateArgs, TenantCreateOutput,
     TenantDeleteArgs, TenantDeleteOutput, TenantListOutput, TenantRecord,
+};
+pub use git::{
+    git_init, git_reconcile, git_status, GitInitOutput, GitReconcileArgs, GitReconcileOutput,
+    GitReconcileStrategy, GitStatusOutput,
 };
 pub use health::{health, HealthArgs, HealthOutput};

@@ -138,6 +138,26 @@ impl Zkb {
     pub fn health_score(&self) -> Result<u32> {
         Ok(HealthService::new(&self.vault).health_score()?)
     }
+
+    // -------- Git (requires `git` feature) --------
+
+    /// Detect git context and return status (branch, commit, drift, conflicts).
+    #[cfg(feature = "git")]
+    pub fn git_status(&self) -> Result<crate::actions::GitStatusOutput> {
+        crate::actions::git_status(&self.vault)
+    }
+
+    /// Reconcile the vault after git operations (checkout, merge, pull).
+    #[cfg(feature = "git")]
+    pub fn git_reconcile(&self, args: crate::actions::GitReconcileArgs) -> Result<crate::actions::GitReconcileOutput> {
+        crate::actions::git_reconcile(&self.vault, args)
+    }
+
+    /// Initialize git integration for this vault (set up .gitignore).
+    #[cfg(feature = "git")]
+    pub fn git_init(&self) -> Result<crate::actions::GitInitOutput> {
+        crate::actions::git_init(&self.vault)
+    }
 }
 
 impl From<Vault> for Zkb {

@@ -42,4 +42,8 @@ pub enum Error {
 
     #[error(transparent)]
     Serde(#[from] serde_json::Error),
+
+    #[cfg(feature = "git")]
+    #[error(transparent)]
+    Git(#[from] zkb_git::GitError),
 }
