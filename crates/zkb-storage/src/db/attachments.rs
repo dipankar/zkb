@@ -177,6 +177,19 @@ impl<'a> Attachments<'a> {
         }
         Ok(hashes)
     }
+
+    /// Update pack_offset for all attachments with a given content hash.
+    pub fn update_pack_offset(
+        &self,
+        content_hash: &str,
+        pack_offset: i64,
+    ) -> StorageResult<usize> {
+        let rows = self.conn.execute(
+            "UPDATE attachments SET pack_offset = ?1 WHERE content_hash = ?2",
+            params![pack_offset, content_hash],
+        )?;
+        Ok(rows)
+    }
 }
 
 /// Helper function to create Attachments from Database

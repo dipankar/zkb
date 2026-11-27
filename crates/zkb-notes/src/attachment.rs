@@ -123,7 +123,7 @@ impl<'a> AttachmentService<'a> {
         Ok((AttachmentSummary::from(record), data))
     }
 
-    /// Compact the pack file, removing unreferenced data
+    /// Compact the pack file, removing unreferenced data and updating offsets.
     pub fn compact(&self) -> NotesResult<(u64, u64)> {
         let hashes: std::collections::HashSet<String> = self.vault
             .db()
@@ -135,8 +135,11 @@ impl<'a> AttachmentService<'a> {
         let pack = self.pack_file()?;
         let result = pack.compact(&hashes)?;
 
-        // TODO: update pack_offsets in DB after compaction
-        // For now, compaction requires re-uploading (simple but correct)
+        // Update pack_offsets in DB to reflect new positions after compaction.
+        let attachments = self.vault.db().attachments();
+        for (hash_hex, offset) in &result.new_offsets {
+            attachments.update_pack_offset(hash_hex, *offset as i64)?;
+        }
 
         Ok((result.entries_before, result.entries_after))
     }

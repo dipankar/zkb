@@ -3,7 +3,7 @@
 //! A single append-only binary file containing all attachment data.
 //! Format: [Header:8] [Entry]* where each entry is [hash:32][size:8][data:N]
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -28,6 +28,8 @@ pub struct CompactResult {
     pub entries_after: u64,
     pub bytes_before: u64,
     pub bytes_after: u64,
+    /// Mapping of content hash to new pack offset after compaction.
+    pub new_offsets: HashMap<String, u64>,
 }
 
 impl PackFile {
@@ -156,19 +158,22 @@ impl PackFile {
 
         let bytes_before = file_size;
 
-        // Write compacted file
+        // Write compacted file, tracking new offsets
         let temp_path = self.path.with_extension("pack.tmp");
+        let mut new_offsets = HashMap::new();
         {
             let mut writer = BufWriter::new(File::create(&temp_path)?);
             writer.write_all(MAGIC)?;
             writer.write_all(&[VERSION])?;
 
             for (hash_hex, data) in &entries {
+                let offset = writer.stream_position()?;
                 let hash = blake3::Hash::from_hex(hash_hex)
                     .map_err(|e| StorageError::ContentNotFound(e.to_string()))?;
                 writer.write_all(hash.as_bytes())?;
                 writer.write_all(&(data.len() as u64).to_be_bytes())?;
                 writer.write_all(data)?;
+                new_offsets.insert(hash_hex.clone(), offset);
             }
             writer.flush()?;
         }
@@ -183,6 +188,7 @@ impl PackFile {
             entries_after: entries.len() as u64,
             bytes_before,
             bytes_after,
+            new_offsets,
         })
     }
 }

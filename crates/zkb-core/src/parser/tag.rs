@@ -2,6 +2,22 @@
 
 use regex::Regex;
 use std::collections::HashSet;
+use std::sync::LazyLock;
+
+#[allow(clippy::expect_used)]
+static EXTRACT_TAG_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:^|[\s\(])#([a-zA-Z][a-zA-Z0-9_-]*)").expect("static regex")
+});
+
+#[allow(clippy::expect_used)]
+static STRIP_TAG_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:^|[\s])#[a-zA-Z][a-zA-Z0-9_-]*").expect("static regex")
+});
+
+#[allow(clippy::expect_used)]
+static VALID_TAG_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^[a-zA-Z][a-zA-Z0-9_-]*$").expect("static regex")
+});
 
 /// Extract all #tags from content
 ///
@@ -10,11 +26,9 @@ use std::collections::HashSet;
 /// - Contain only alphanumeric characters, hyphens, and underscores
 /// - Be preceded by whitespace or start of line
 pub fn extract_tags(content: &str) -> Vec<String> {
-    let tag_regex = Regex::new(r"(?:^|[\s\(])#([a-zA-Z][a-zA-Z0-9_-]*)").unwrap();
-
     let mut tags: HashSet<String> = HashSet::new();
 
-    for cap in tag_regex.captures_iter(content) {
+    for cap in EXTRACT_TAG_RE.captures_iter(content) {
         if let Some(tag_match) = cap.get(1) {
             tags.insert(tag_match.as_str().to_lowercase());
         }
@@ -35,15 +49,13 @@ pub fn has_tag(content: &str, tag: &str) -> bool {
 
 /// Strip all tags from content
 pub fn strip_tags(content: &str) -> String {
-    let tag_regex = Regex::new(r"(?:^|[\s])#[a-zA-Z][a-zA-Z0-9_-]*").unwrap();
-    tag_regex.replace_all(content, " ").trim().to_string()
+    STRIP_TAG_RE.replace_all(content, " ").trim().to_string()
 }
 
 /// Validate a tag name
 pub fn is_valid_tag(tag: &str) -> bool {
     let tag = tag.strip_prefix('#').unwrap_or(tag);
-    let tag_regex = Regex::new(r"^[a-zA-Z][a-zA-Z0-9_-]*$").unwrap();
-    tag_regex.is_match(tag)
+    VALID_TAG_RE.is_match(tag)
 }
 
 #[cfg(test)]

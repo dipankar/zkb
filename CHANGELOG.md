@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- Production readiness assessment and remediation plan
+- LICENSE-MIT and LICENSE-APACHE-2.0 files
+- CHANGELOG.md
+- Expanded .gitignore for IDE and OS artifacts
+- GitHub Actions CI workflow for testing, linting, and formatting
+- Body size limits on attachment uploads
+- Input validation for query parameters (limit clamping)
+- CORS origin allowlist configuration
+- Tracing subscriber initialization in server
+- Structured logging middleware for HTTP requests
+
+### Security
+- Fixed `$EDITOR` command injection vulnerability in CLI
+- Added filename sanitization for attachment uploads
+- Restricted CORS to configurable origins instead of `Any`
+
+### Fixed
+- Server error details now logged before returning generic 500s
+- Pack compaction TODO documented with workaround
+
+## [0.1.0] - 2026-05-06
+
+### Added
+- Initial release of the zkb (Zettelkasten Knowledge Base) system
+- 15-crate Rust workspace with clean architectural boundaries
+- SQLite canonical storage with filesystem mirror and advisory locks
+- Multi-tenant vault support via `--tenant`
+- 4 strict note types: permanent, fleeting, literature, structure
+- WikiLink and Folgezettel graph navigation
+- FTS5 full-text search with multi-hop retrieval
+- Health scoring algorithm (0-100) with 6 weighted metrics
+- Graph analytics: PageRank, degree centrality, community detection
+- S3 backup/restore with zstd compression
+- REST API server via Axum with CORS support
+- MCP server with 18 tools for AI agent integration
+- zkb-lib facade for external consumers
+- Comprehensive documentation site via MkDocs
+- install.sh for cargo-based installation
+- 171+ unit tests across 27 source files

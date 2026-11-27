@@ -101,7 +101,7 @@ tempfile = "3"
 fs2 = "0.4"
 
 # Git integration
-git2 = "0.19"
+git2 = { version = "0.19", features = ["vendored-libgit2"] }
 
 # Internal crates
 zkb-core = { path = "crates/zkb-core" }

@@ -2,6 +2,8 @@
 //!
 //! Parses [[target]], [[target|display text]], and [[^citation]] syntax
 
+use std::sync::LazyLock;
+
 use nom::{
     IResult,
     bytes::complete::{tag, take_until, take_while1},
@@ -18,6 +20,16 @@ pub struct WikiLinkParsed {
     pub display_text: Option<String>,
     pub is_citation: bool,
 }
+
+#[allow(clippy::expect_used)]
+static LINK_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r"\[\[(\^)?([^\]\|]+)(?:\|([^\]]+))?\]\]").expect("static regex")
+});
+
+#[allow(clippy::expect_used)]
+static STRIP_LINK_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r"\[\[\^?([^\]\|]+)(?:\|([^\]]+))?\]\]").expect("static regex")
+});
 
 /// Parse a single wiki-link: [[target]], [[target|display text]], or [[^citation]]
 fn parse_wikilink_inner(input: &str) -> IResult<&str, WikiLinkParsed> {
@@ -58,12 +70,11 @@ pub fn extract_wikilinks(content: &str) -> Vec<WikiLink> {
     // Group 1: optional ^ (citation marker)
     // Group 2: target slug
     // Group 3: optional display text
-    let link_regex = regex::Regex::new(r"\[\[(\^)?([^\]\|]+)(?:\|([^\]]+))?\]\]").unwrap();
-
     for (line_num, line) in content.lines().enumerate() {
-        for cap in link_regex.captures_iter(line) {
+        for cap in LINK_RE.captures_iter(line) {
             let is_citation = cap.get(1).is_some();
-            let target = cap.get(2).unwrap().as_str().trim();
+            let Some(target_match) = cap.get(2) else { continue };
+            let target = target_match.as_str().trim();
             let display_text = cap.get(3).map(|m| m.as_str().trim().to_string());
 
             let link_type = if is_citation {
@@ -115,17 +126,14 @@ pub fn has_citations(content: &str) -> bool {
 
 /// Replace wiki-links and citations with their display text or target
 pub fn strip_wikilinks(content: &str) -> String {
-    // Updated regex to handle optional ^ prefix
-    let link_regex = regex::Regex::new(r"\[\[\^?([^\]\|]+)(?:\|([^\]]+))?\]\]").unwrap();
-
     let mut result = content.to_string();
-    for cap in link_regex.captures_iter(content) {
-        let full_match = cap.get(0).unwrap().as_str();
+    for cap in STRIP_LINK_RE.captures_iter(content) {
+        let Some(full_match) = cap.get(0) else { continue };
         let replacement = cap.get(2)
             .or_else(|| cap.get(1))
             .map(|m| m.as_str())
             .unwrap_or("");
-        result = result.replace(full_match, replacement);
+        result = result.replace(full_match.as_str(), replacement);
     }
     result
 }

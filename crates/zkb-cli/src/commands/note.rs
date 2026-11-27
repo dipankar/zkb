@@ -91,7 +91,7 @@ pub fn run(vault: &Vault, action: NoteCommands, output: &Output) -> Result<()> {
                 }
             };
 
-            let editor = std::env::var("EDITOR").unwrap_or_else(|_| "vim".to_string());
+            let editor = resolve_editor()?;
             let temp_path = std::env::temp_dir().join(format!("zkb-{}.md", n.slug));
             std::fs::write(&temp_path, &n.content)?;
 
@@ -217,4 +217,36 @@ fn get_content(inline: Option<String>, stdin: bool, file: Option<PathBuf>) -> Re
         return Ok(std::fs::read_to_string(path)?);
     }
     Ok(String::new())
+}
+
+/// Resolve and validate the `$EDITOR` environment variable.
+///
+/// Rejects path traversal and shell metacharacters to mitigate
+/// command-injection risks from a compromised environment.
+fn resolve_editor() -> Result<std::path::PathBuf> {
+    let editor = std::env::var("EDITOR").unwrap_or_else(|_| "vim".to_string());
+
+    // Reject path traversal
+    if editor.contains("..") {
+        anyhow::bail!("EDITOR contains path traversal (..)");
+    }
+
+    // Reject common shell metacharacters
+    const FORBIDDEN: &[char] = &[';', '|', '&', '$', '`', '\n', '\r'];
+    if editor.chars().any(|c| FORBIDDEN.contains(&c)) {
+        anyhow::bail!("EDITOR contains forbidden shell metacharacters");
+    }
+
+    let path = std::path::PathBuf::from(&editor);
+
+    // If it looks like an absolute or relative path, verify it exists.
+    if editor.contains('/') || editor.contains('\\') {
+        if !path.exists() {
+            anyhow::bail!("EDITOR executable not found: {}", editor);
+        }
+        return Ok(path);
+    }
+
+    // Bare name (e.g. "vim", "nano") — let the OS resolve it via PATH.
+    Ok(path)
 }

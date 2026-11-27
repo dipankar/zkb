@@ -1,0 +1,14 @@
+/target
+.git
+.github
+.vscode
+.idea
+*.swp
+*.swo
+*~
+.DS_Store
+.env
+.env.local
+documentation/site
+coverage/
+*.profraw

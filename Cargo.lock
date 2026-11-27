@@ -3462,6 +3462,7 @@ dependencies = [
  "tower",
  "tower-http",
  "tracing",
+ "tracing-subscriber",
  "zkb-api",
  "zkb-core",
  "zkb-notes",

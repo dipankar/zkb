@@ -142,8 +142,8 @@ async fn dispatch_vault_command(command: Commands, vault: Vault, output: &Output
             commands::stats::run(&vault, output)?;
         }
 
-        Commands::Serve { port, bind, cors } => {
-            commands::serve::run(vault, &bind, port, cors).await?;
+        Commands::Serve { port, bind, cors, cors_origin } => {
+            commands::serve::run(vault, &bind, port, cors, cors_origin).await?;
         }
 
         Commands::Attach { action } => {

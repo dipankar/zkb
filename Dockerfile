@@ -1,0 +1,80 @@
+# syntax=docker/dockerfile:1
+
+# Multi-stage build for zkb server and CLI.
+# git2 uses vendored-libgit2, so no runtime libgit2 dependency is needed.
+
+ARG RUST_VERSION=1.85
+ARG APP_NAME=zkb
+
+# =============================================================================
+# Builder stage
+# =============================================================================
+FROM rust:${RUST_VERSION}-slim-bookworm AS builder
+
+# Install build dependencies for openssl, cmake (required by vendored libgit2),
+# and other C libraries.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    cmake \
+    pkg-config \
+    libssl-dev \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy workspace manifests first for layer caching
+COPY Cargo.toml Cargo.lock ./
+COPY crates/ ./crates/
+COPY examples/ ./examples/
+
+# Build the release binaries
+RUN cargo build --workspace --locked --release \
+    && strip target/release/${APP_NAME}
+
+# =============================================================================
+# Runtime stage — Server
+# =============================================================================
+FROM debian:bookworm-slim AS server
+
+# Install only runtime dependencies (ca-certificates for TLS, libssl3)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    libssl3 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN useradd -m -u 1000 -s /bin/sh zkb
+
+WORKDIR /data
+
+# Copy the server binary
+COPY --from=builder /app/target/release/zkb /usr/local/bin/zkb
+
+# Expose the default server port
+EXPOSE 3847
+
+USER zkb
+
+ENTRYPOINT ["/usr/local/bin/zkb"]
+CMD ["serve"]
+
+# =============================================================================
+# Runtime stage — CLI (optional, can be used separately)
+# =============================================================================
+FROM debian:bookworm-slim AS cli
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    libssl3 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd -m -u 1000 -s /bin/sh zkb
+
+WORKDIR /data
+
+COPY --from=builder /app/target/release/zkb /usr/local/bin/zkb
+
+USER zkb
+
+ENTRYPOINT ["/usr/local/bin/zkb"]

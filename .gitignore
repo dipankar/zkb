@@ -1,1 +1,28 @@
 /target
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+
+# Test artifacts
+*.profraw
+coverage/
+
+# Documentation build output
+site/
+
+# Cargo
+**/*.rs.bk
+Cargo.lock
+!Cargo.lock

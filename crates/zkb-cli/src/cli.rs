@@ -138,9 +138,13 @@ pub enum Commands {
         #[arg(long, default_value = "127.0.0.1")]
         bind: String,
 
-        /// Enable CORS for all origins
+        /// Enable CORS
         #[arg(long)]
         cors: bool,
+
+        /// Allowed CORS origin(s). Repeat for multiple. Use "*" to allow any.
+        #[arg(long, requires = "cors")]
+        cors_origin: Vec<String>,
     },
 
     /// Attachment operations

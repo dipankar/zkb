@@ -19,7 +19,16 @@ use zkb_search::search::SearchService;
 
 use crate::state::AppState;
 
+/// Maximum page size for list endpoints.
+const MAX_LIMIT: usize = 1000;
+
 type AppRouter = Router<Arc<AppState>>;
+
+/// Log an error and return a generic 500 status code.
+fn log_err<E: std::fmt::Display>(err: E) -> StatusCode {
+    tracing::error!(error = %err, "request failed");
+    StatusCode::INTERNAL_SERVER_ERROR
+}
 
 /// Build all API routes
 pub fn api_routes() -> AppRouter {
@@ -72,6 +81,11 @@ fn default_limit() -> usize {
     20
 }
 
+/// Clamp a limit to the allowed range.
+fn clamp_limit(limit: usize) -> usize {
+    limit.min(MAX_LIMIT)
+}
+
 fn default_sort() -> String {
     "updated".to_string()
 }
@@ -81,7 +95,10 @@ async fn list_notes(
     State(state): State<Arc<AppState>>,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<ApiResponse<Vec<NoteListItem>>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = NoteService::new(&vault);
 
     let filter = zkb_storage::db::NoteFilter {
@@ -96,9 +113,11 @@ async fn list_notes(
         _ => zkb_storage::db::SortOrder::UpdatedDesc,
     };
 
+    let limit = clamp_limit(query.limit);
+
     let result = service
-        .list(filter, sort, query.limit, query.offset)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .list(filter, sort, limit, query.offset)
+        .map_err(log_err)?;
 
     let items: Vec<NoteListItem> = result
         .notes
@@ -138,7 +157,10 @@ async fn create_note(
     State(state): State<Arc<AppState>>,
     Json(body): Json<CreateNoteBody>,
 ) -> Result<Json<ApiResponse<NoteListItem>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = NoteService::new(&vault);
 
     let note = service
@@ -149,7 +171,7 @@ async fn create_note(
             note_type: body.note_type.parse().unwrap_or_default(),
             ..Default::default()
         })
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     let created = note.note;
     Ok(Json(ApiResponse::success(NoteListItem {
@@ -168,17 +190,20 @@ async fn get_note(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<Json<ApiResponse<NoteResponse>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = NoteService::new(&vault);
 
     let note = service
         .get(&id)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .map_err(log_err)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
     let backlinks = service
         .backlinks(&id)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(NoteResponse {
         id: note.meta.id.to_string(),
@@ -216,12 +241,15 @@ async fn delete_note(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<Json<ApiResponse<bool>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = NoteService::new(&vault);
 
     let deleted = service
         .delete(&id)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     if deleted {
         Ok(Json(ApiResponse::success(true)))
@@ -248,18 +276,23 @@ async fn search(
     State(state): State<Arc<AppState>>,
     Query(query): Query<SearchQuery>,
 ) -> Result<Json<ApiResponse<Vec<SearchHit>>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = SearchService::new(&vault);
+
+    let limit = clamp_limit(query.limit);
 
     let result = service
         .search(
             &query.q,
             query.title_only,
             query.tag.as_deref(),
-            query.limit,
+            limit,
             query.offset,
         )
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     let hits: Vec<SearchHit> = result
         .results
@@ -274,7 +307,7 @@ async fn search(
         })
         .collect();
 
-    let meta = ResponseMeta::paginated(result.total, query.limit, query.offset);
+    let meta = ResponseMeta::paginated(result.total, limit, query.offset);
     Ok(Json(ApiResponse::success_with_meta(hits, meta)))
 }
 
@@ -282,10 +315,13 @@ async fn search(
 async fn stats(
     State(state): State<Arc<AppState>>,
 ) -> Result<Json<ApiResponse<StatsResponse>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let vault_stats = vault
         .stats()
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(StatsResponse {
         note_count: vault_stats.note_count,
@@ -313,12 +349,17 @@ async fn list_attachments(
     State(state): State<Arc<AppState>>,
     Query(query): Query<AttachmentListQuery>,
 ) -> Result<Json<ApiResponse<Vec<AttachmentResponse>>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = AttachmentService::new(&vault);
 
+    let limit = clamp_limit(query.limit);
+
     let attachments = service
-        .list(query.limit, query.offset)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .list(limit, query.offset)
+        .map_err(log_err)?;
 
     let items: Vec<AttachmentResponse> = attachments
         .into_iter()
@@ -343,23 +384,45 @@ struct UploadQuery {
     mime_type: Option<String>,
 }
 
+/// Reject filenames that contain path traversal or separators.
+fn sanitize_filename(name: &str) -> Option<&str> {
+    if name.is_empty()
+        || name.contains("..")
+        || name.contains('/')
+        || name.contains('\\')
+        || name.starts_with('.')
+    {
+        None
+    } else {
+        Some(name)
+    }
+}
+
 /// Upload an attachment
 async fn upload_attachment(
     State(state): State<Arc<AppState>>,
     Query(query): Query<UploadQuery>,
     body: Bytes,
 ) -> Result<Json<ApiResponse<AttachmentResponse>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let filename = sanitize_filename(&query.filename).ok_or_else(|| {
+        tracing::warn!(filename = %query.filename, "rejected unsafe attachment filename");
+        StatusCode::BAD_REQUEST
+    })?;
+
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = AttachmentService::new(&vault);
 
     let attachment = service
         .upload(
-            &query.filename,
+            filename,
             &body,
             query.note_id.as_deref(),
             query.mime_type.as_deref(),
         )
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(AttachmentResponse {
         id: attachment.id,
@@ -376,12 +439,15 @@ async fn get_attachment(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<Json<ApiResponse<AttachmentResponse>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = AttachmentService::new(&vault);
 
     let attachment = service
         .get(&id)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .map_err(log_err)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
     Ok(Json(ApiResponse::success(AttachmentResponse {
@@ -399,12 +465,18 @@ async fn download_attachment(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<(StatusCode, Bytes), StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = AttachmentService::new(&vault);
 
     let (_attachment, data) = service
         .download(&id)
-        .map_err(|_| StatusCode::NOT_FOUND)?;
+        .map_err(|e| {
+            tracing::warn!(error = %e, attachment_id = %id, "attachment download failed");
+            StatusCode::NOT_FOUND
+        })?;
 
     Ok((StatusCode::OK, Bytes::from(data)))
 }
@@ -414,12 +486,15 @@ async fn delete_attachment(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<Json<ApiResponse<bool>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = AttachmentService::new(&vault);
 
     let deleted = service
         .delete(&id)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     if deleted {
         Ok(Json(ApiResponse::success(true)))
@@ -440,12 +515,15 @@ async fn link_attachment(
     Path(id): Path<String>,
     Json(body): Json<LinkAttachmentBody>,
 ) -> Result<Json<ApiResponse<bool>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = AttachmentService::new(&vault);
 
     service
         .link_to_note(&id, &body.note_id)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(true)))
 }
@@ -455,12 +533,15 @@ async fn note_attachments(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<Json<ApiResponse<Vec<AttachmentResponse>>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = AttachmentService::new(&vault);
 
     let attachments = service
         .list_for_note(&id)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     let items: Vec<AttachmentResponse> = attachments
         .into_iter()
@@ -491,7 +572,10 @@ async fn set_research_status(
     Path(id): Path<String>,
     Json(body): Json<SetStatusBody>,
 ) -> Result<Json<ApiResponse<ResearchMetaResponse>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = ResearchService::new(&vault);
 
     let status: ResearchStatus = body
@@ -501,7 +585,7 @@ async fn set_research_status(
 
     let meta = service
         .set_status(&id, status)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(ResearchMetaResponse {
         research_status: meta.research_status.to_string(),
@@ -523,12 +607,15 @@ async fn get_citations(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<Json<ApiResponse<Vec<CitationResponse>>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = ResearchService::new(&vault);
 
     let citations = service
         .get_citations(&id)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     let items: Vec<CitationResponse> = citations
         .into_iter()
@@ -550,12 +637,15 @@ async fn get_citing_notes(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<Json<ApiResponse<Vec<CitingNoteResponse>>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = ResearchService::new(&vault);
 
     let citing = service
         .get_citing_notes(&id)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     let items: Vec<CitingNoteResponse> = citing
         .into_iter()
@@ -589,7 +679,10 @@ async fn set_source_metadata(
     Path(id): Path<String>,
     Json(body): Json<SetSourceMetaBody>,
 ) -> Result<Json<ApiResponse<SourceMetaResponse>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = ResearchService::new(&vault);
 
     let source = SourceMetadata {
@@ -604,7 +697,7 @@ async fn set_source_metadata(
 
     let meta = service
         .set_source_metadata(&id, source)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(SourceMetaResponse {
         url: meta.source.url,
@@ -621,12 +714,15 @@ async fn set_source_metadata(
 async fn research_pipeline(
     State(state): State<Arc<AppState>>,
 ) -> Result<Json<ApiResponse<PipelineStatsResponse>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = ResearchService::new(&vault);
 
     let stats = service
         .pipeline_stats()
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(PipelineStatsResponse {
         unread: stats.unread,
@@ -650,24 +746,27 @@ async fn research_notes(
     State(state): State<Arc<AppState>>,
     Query(query): Query<ResearchNotesQuery>,
 ) -> Result<Json<ApiResponse<Vec<NoteListItem>>>, StatusCode> {
-    let vault = state.vault.lock().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let vault = state.vault.lock().map_err(|e: std::sync::PoisonError<_>| {
+        tracing::error!(error = ?e, "vault mutex poisoned");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
     let service = ResearchService::new(&vault);
 
     let notes = if query.archived.unwrap_or(false) {
         service
             .list_archived()
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            .map_err(log_err)?
     } else if let Some(status_str) = query.status {
         let status: ResearchStatus = status_str
             .parse()
             .map_err(|_| StatusCode::BAD_REQUEST)?;
         service
             .list_by_status(status)
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            .map_err(log_err)?
     } else {
         service
             .list_by_status(ResearchStatus::Unread)
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            .map_err(log_err)?
     };
 
     let items: Vec<NoteListItem> = notes
