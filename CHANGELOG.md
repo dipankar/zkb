@@ -7,12 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-05-07
+
 ### Added
 - Production readiness assessment and remediation plan
 - LICENSE-MIT and LICENSE-APACHE-2.0 files
 - CHANGELOG.md
 - Expanded .gitignore for IDE and OS artifacts
 - GitHub Actions CI workflow for testing, linting, and formatting
+- GitHub Actions release workflow for cross-platform binaries
+- GitHub Actions audit workflow for cargo-deny and cargo-audit
+- deny.toml for license/advisory/ban policy configuration
+- Dockerfile and .dockerignore for containerized deployment
 - Body size limits on attachment uploads
 - Input validation for query parameters (limit clamping)
 - CORS origin allowlist configuration
@@ -26,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Server error details now logged before returning generic 500s
-- Pack compaction TODO documented with workaround
+- Pack compaction now updates DB offsets after compaction
 
 ## [0.1.0] - 2026-05-06
 

@@ -28,8 +28,6 @@ allow = [
     "BSL-1.0",
 ]
 
-check-asf-third-party = true
-
 [licenses.private]
 ignore = true
 

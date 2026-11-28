@@ -17,17 +17,18 @@ jobs:
   cargo-deny:
     name: Cargo Deny
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        checks:
-          - advisories
-          - bans licenses sources
-
     steps:
       - uses: actions/checkout@v4
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-deny
+        uses: baptiste0928/cargo-install@v3
         with:
-          command: check ${{ matrix.checks }}
+          crate: cargo-deny
+          locked: true
+      - name: Run cargo deny advisories
+        run: cargo deny check advisories
+      - name: Run cargo deny bans licenses sources
+        run: cargo deny check bans licenses sources
 
   cargo-audit:
     name: Cargo Audit
@@ -36,6 +37,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Install cargo-audit
-        run: cargo install cargo-audit
+        uses: baptiste0928/cargo-install@v3
+        with:
+          crate: cargo-audit
+          locked: true
       - name: Run cargo audit
         run: cargo audit

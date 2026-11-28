@@ -3,7 +3,7 @@
 # Multi-stage build for zkb server and CLI.
 # git2 uses vendored-libgit2, so no runtime libgit2 dependency is needed.
 
-ARG RUST_VERSION=1.85
+ARG RUST_VERSION=1.94
 ARG APP_NAME=zkb
 
 # =============================================================================
