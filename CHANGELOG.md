@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-05-07
+
+### Security
+- Updated `rustls-webpki` to 0.103.13 (RUSTSEC-2026-0104, RUSTSEC-2026-0098, RUSTSEC-2026-0099)
+- Updated `git2` to 0.20 (RUSTSEC-2026-0008)
+- Updated `rand` transitive dependencies (RUSTSEC-2026-0097)
+
+### Changed
+- Bumped workspace version to 0.1.3 to sync with release tag
+
 ## [0.1.1] - 2026-05-07
 
 ### Added
