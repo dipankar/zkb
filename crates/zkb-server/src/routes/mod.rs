@@ -14,7 +14,7 @@ use serde::Deserialize;
 
 use zkb_api::{ApiResponse, response::*};
 use zkb_core::research::{ResearchStatus, SourceMetadata};
-use zkb_notes::{crud::NoteService, AttachmentService, ResearchService};
+use zkb_notes::{AttachmentService, ResearchService, crud::NoteService};
 use zkb_search::search::SearchService;
 
 use crate::state::AppState;
@@ -43,8 +43,14 @@ pub fn api_routes() -> AppRouter {
         // Stats
         .route("/api/stats", get(stats))
         // Attachments
-        .route("/api/attachments", get(list_attachments).post(upload_attachment))
-        .route("/api/attachments/{id}", get(get_attachment).delete(delete_attachment))
+        .route(
+            "/api/attachments",
+            get(list_attachments).post(upload_attachment),
+        )
+        .route(
+            "/api/attachments/{id}",
+            get(get_attachment).delete(delete_attachment),
+        )
         .route("/api/attachments/{id}/download", get(download_attachment))
         .route("/api/attachments/{id}/link", put(link_attachment))
         .route("/api/notes/{id}/attachments", get(note_attachments))
@@ -201,9 +207,7 @@ async fn get_note(
         .map_err(log_err)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    let backlinks = service
-        .backlinks(&id)
-        .map_err(log_err)?;
+    let backlinks = service.backlinks(&id).map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(NoteResponse {
         id: note.meta.id.to_string(),
@@ -247,9 +251,7 @@ async fn delete_note(
     })?;
     let service = NoteService::new(&vault);
 
-    let deleted = service
-        .delete(&id)
-        .map_err(log_err)?;
+    let deleted = service.delete(&id).map_err(log_err)?;
 
     if deleted {
         Ok(Json(ApiResponse::success(true)))
@@ -319,9 +321,7 @@ async fn stats(
         tracing::error!(error = ?e, "vault mutex poisoned");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    let vault_stats = vault
-        .stats()
-        .map_err(log_err)?;
+    let vault_stats = vault.stats().map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(StatsResponse {
         note_count: vault_stats.note_count,
@@ -357,9 +357,7 @@ async fn list_attachments(
 
     let limit = clamp_limit(query.limit);
 
-    let attachments = service
-        .list(limit, query.offset)
-        .map_err(log_err)?;
+    let attachments = service.list(limit, query.offset).map_err(log_err)?;
 
     let items: Vec<AttachmentResponse> = attachments
         .into_iter()
@@ -471,12 +469,10 @@ async fn download_attachment(
     })?;
     let service = AttachmentService::new(&vault);
 
-    let (_attachment, data) = service
-        .download(&id)
-        .map_err(|e| {
-            tracing::warn!(error = %e, attachment_id = %id, "attachment download failed");
-            StatusCode::NOT_FOUND
-        })?;
+    let (_attachment, data) = service.download(&id).map_err(|e| {
+        tracing::warn!(error = %e, attachment_id = %id, "attachment download failed");
+        StatusCode::NOT_FOUND
+    })?;
 
     Ok((StatusCode::OK, Bytes::from(data)))
 }
@@ -492,9 +488,7 @@ async fn delete_attachment(
     })?;
     let service = AttachmentService::new(&vault);
 
-    let deleted = service
-        .delete(&id)
-        .map_err(log_err)?;
+    let deleted = service.delete(&id).map_err(log_err)?;
 
     if deleted {
         Ok(Json(ApiResponse::success(true)))
@@ -521,9 +515,7 @@ async fn link_attachment(
     })?;
     let service = AttachmentService::new(&vault);
 
-    service
-        .link_to_note(&id, &body.note_id)
-        .map_err(log_err)?;
+    service.link_to_note(&id, &body.note_id).map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(true)))
 }
@@ -539,9 +531,7 @@ async fn note_attachments(
     })?;
     let service = AttachmentService::new(&vault);
 
-    let attachments = service
-        .list_for_note(&id)
-        .map_err(log_err)?;
+    let attachments = service.list_for_note(&id).map_err(log_err)?;
 
     let items: Vec<AttachmentResponse> = attachments
         .into_iter()
@@ -578,14 +568,9 @@ async fn set_research_status(
     })?;
     let service = ResearchService::new(&vault);
 
-    let status: ResearchStatus = body
-        .status
-        .parse()
-        .map_err(|_| StatusCode::BAD_REQUEST)?;
+    let status: ResearchStatus = body.status.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
 
-    let meta = service
-        .set_status(&id, status)
-        .map_err(log_err)?;
+    let meta = service.set_status(&id, status).map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(ResearchMetaResponse {
         research_status: meta.research_status.to_string(),
@@ -613,9 +598,7 @@ async fn get_citations(
     })?;
     let service = ResearchService::new(&vault);
 
-    let citations = service
-        .get_citations(&id)
-        .map_err(log_err)?;
+    let citations = service.get_citations(&id).map_err(log_err)?;
 
     let items: Vec<CitationResponse> = citations
         .into_iter()
@@ -643,9 +626,7 @@ async fn get_citing_notes(
     })?;
     let service = ResearchService::new(&vault);
 
-    let citing = service
-        .get_citing_notes(&id)
-        .map_err(log_err)?;
+    let citing = service.get_citing_notes(&id).map_err(log_err)?;
 
     let items: Vec<CitingNoteResponse> = citing
         .into_iter()
@@ -695,9 +676,7 @@ async fn set_source_metadata(
         publisher: body.publisher,
     };
 
-    let meta = service
-        .set_source_metadata(&id, source)
-        .map_err(log_err)?;
+    let meta = service.set_source_metadata(&id, source).map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(SourceMetaResponse {
         url: meta.source.url,
@@ -720,9 +699,7 @@ async fn research_pipeline(
     })?;
     let service = ResearchService::new(&vault);
 
-    let stats = service
-        .pipeline_stats()
-        .map_err(log_err)?;
+    let stats = service.pipeline_stats().map_err(log_err)?;
 
     Ok(Json(ApiResponse::success(PipelineStatsResponse {
         unread: stats.unread,
@@ -753,16 +730,10 @@ async fn research_notes(
     let service = ResearchService::new(&vault);
 
     let notes = if query.archived.unwrap_or(false) {
-        service
-            .list_archived()
-            .map_err(log_err)?
+        service.list_archived().map_err(log_err)?
     } else if let Some(status_str) = query.status {
-        let status: ResearchStatus = status_str
-            .parse()
-            .map_err(|_| StatusCode::BAD_REQUEST)?;
-        service
-            .list_by_status(status)
-            .map_err(log_err)?
+        let status: ResearchStatus = status_str.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
+        service.list_by_status(status).map_err(log_err)?
     } else {
         service
             .list_by_status(ResearchStatus::Unread)

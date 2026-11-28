@@ -21,12 +21,12 @@ pub fn resolve_root(explicit: Option<&Path>) -> StorageResult<PathBuf> {
         return Ok(PathBuf::from(env_root));
     }
 
-    dirs::home_dir()
-        .map(|h| h.join(".zkb"))
-        .ok_or_else(|| StorageError::Io(std::io::Error::new(
+    dirs::home_dir().map(|h| h.join(".zkb")).ok_or_else(|| {
+        StorageError::Io(std::io::Error::new(
             std::io::ErrorKind::NotFound,
             "Cannot determine home directory",
-        )))
+        ))
+    })
 }
 
 #[cfg(test)]

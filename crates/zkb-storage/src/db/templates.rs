@@ -1,6 +1,6 @@
 //! Template database operations
 
-use rusqlite::{params, Connection, Row};
+use rusqlite::{Connection, Row, params};
 use serde::{Deserialize, Serialize};
 
 use crate::error::StorageResult;
@@ -18,7 +18,8 @@ pub struct TemplateRecord {
     pub updated_at: String,
 }
 
-const TPL_COLUMNS: &str = "id, name, content, content_hash, variables, description, created_at, updated_at";
+const TPL_COLUMNS: &str =
+    "id, name, content, content_hash, variables, description, created_at, updated_at";
 
 impl TemplateRecord {
     fn from_row(row: &Row) -> rusqlite::Result<Self> {
@@ -69,7 +70,9 @@ impl<'a> Templates<'a> {
     /// Get a template by name
     pub fn get_by_name(&self, name: &str) -> StorageResult<Option<TemplateRecord>> {
         let sql = format!("SELECT {} FROM templates WHERE name = ?1", TPL_COLUMNS);
-        let result = self.conn.query_row(&sql, params![name], TemplateRecord::from_row);
+        let result = self
+            .conn
+            .query_row(&sql, params![name], TemplateRecord::from_row);
 
         match result {
             Ok(record) => Ok(Some(record)),
@@ -81,7 +84,9 @@ impl<'a> Templates<'a> {
     /// Get a template by ID
     pub fn get_by_id(&self, id: &str) -> StorageResult<Option<TemplateRecord>> {
         let sql = format!("SELECT {} FROM templates WHERE id = ?1", TPL_COLUMNS);
-        let result = self.conn.query_row(&sql, params![id], TemplateRecord::from_row);
+        let result = self
+            .conn
+            .query_row(&sql, params![id], TemplateRecord::from_row);
 
         match result {
             Ok(record) => Ok(Some(record)),
@@ -124,19 +129,17 @@ impl<'a> Templates<'a> {
 
     /// Delete a template
     pub fn delete(&self, id: &str) -> StorageResult<bool> {
-        let rows = self.conn.execute(
-            "DELETE FROM templates WHERE id = ?1",
-            params![id],
-        )?;
+        let rows = self
+            .conn
+            .execute("DELETE FROM templates WHERE id = ?1", params![id])?;
         Ok(rows > 0)
     }
 
     /// Delete a template by name
     pub fn delete_by_name(&self, name: &str) -> StorageResult<bool> {
-        let rows = self.conn.execute(
-            "DELETE FROM templates WHERE name = ?1",
-            params![name],
-        )?;
+        let rows = self
+            .conn
+            .execute("DELETE FROM templates WHERE name = ?1", params![name])?;
         Ok(rows > 0)
     }
 
@@ -170,20 +173,25 @@ mod tests {
         let db = Database::in_memory().unwrap();
         let templates = db.templates();
 
-        templates.create(&TemplateRecord {
-            id: "tpl-1".to_string(),
-            name: "daily".to_string(),
-            content: "# {{title}}\n\nDate: {{date}}".to_string(),
-            content_hash: "hash123".to_string(),
-            variables: Some(r#"["title", "date"]"#.to_string()),
-            description: Some("Daily note template".to_string()),
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-            updated_at: "2024-01-01T00:00:00Z".to_string(),
-        }).unwrap();
+        templates
+            .create(&TemplateRecord {
+                id: "tpl-1".to_string(),
+                name: "daily".to_string(),
+                content: "# {{title}}\n\nDate: {{date}}".to_string(),
+                content_hash: "hash123".to_string(),
+                variables: Some(r#"["title", "date"]"#.to_string()),
+                description: Some("Daily note template".to_string()),
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+                updated_at: "2024-01-01T00:00:00Z".to_string(),
+            })
+            .unwrap();
 
         let tpl = templates.get_by_name("daily").unwrap();
         assert!(tpl.is_some());
-        assert_eq!(tpl.unwrap().description, Some("Daily note template".to_string()));
+        assert_eq!(
+            tpl.unwrap().description,
+            Some("Daily note template".to_string())
+        );
     }
 
     #[test]
@@ -192,16 +200,18 @@ mod tests {
         let templates = db.templates();
 
         for i in 1..=3 {
-            templates.create(&TemplateRecord {
-                id: format!("tpl-{}", i),
-                name: format!("template-{}", i),
-                content: format!("Template content {}", i),
-                content_hash: format!("hash{}", i),
-                variables: None,
-                description: None,
-                created_at: "2024-01-01T00:00:00Z".to_string(),
-                updated_at: "2024-01-01T00:00:00Z".to_string(),
-            }).unwrap();
+            templates
+                .create(&TemplateRecord {
+                    id: format!("tpl-{}", i),
+                    name: format!("template-{}", i),
+                    content: format!("Template content {}", i),
+                    content_hash: format!("hash{}", i),
+                    variables: None,
+                    description: None,
+                    created_at: "2024-01-01T00:00:00Z".to_string(),
+                    updated_at: "2024-01-01T00:00:00Z".to_string(),
+                })
+                .unwrap();
         }
 
         let list = templates.list().unwrap();
@@ -213,16 +223,18 @@ mod tests {
         let db = Database::in_memory().unwrap();
         let templates = db.templates();
 
-        templates.create(&TemplateRecord {
-            id: "tpl-1".to_string(),
-            name: "to-delete".to_string(),
-            content: "delete me".to_string(),
-            content_hash: "hash".to_string(),
-            variables: None,
-            description: None,
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-            updated_at: "2024-01-01T00:00:00Z".to_string(),
-        }).unwrap();
+        templates
+            .create(&TemplateRecord {
+                id: "tpl-1".to_string(),
+                name: "to-delete".to_string(),
+                content: "delete me".to_string(),
+                content_hash: "hash".to_string(),
+                variables: None,
+                description: None,
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+                updated_at: "2024-01-01T00:00:00Z".to_string(),
+            })
+            .unwrap();
 
         assert!(templates.delete_by_name("to-delete").unwrap());
         assert!(templates.get_by_name("to-delete").unwrap().is_none());

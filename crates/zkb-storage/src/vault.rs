@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::db::Database;
 use crate::error::{StorageError, StorageResult};
-use crate::lock::{lock_path_for, WriteGuard};
+use crate::lock::{WriteGuard, lock_path_for};
 use crate::mirror::Mirror;
 
 /// Vault configuration
@@ -25,8 +25,12 @@ pub struct VaultConfig {
     pub atomicity_word_limit: u32,
 }
 
-fn default_stale_days() -> u32 { 3 }
-fn default_word_limit() -> u32 { 300 }
+fn default_stale_days() -> u32 {
+    3
+}
+fn default_word_limit() -> u32 {
+    300
+}
 
 impl Default for VaultConfig {
     fn default() -> Self {
@@ -256,7 +260,9 @@ impl Vault {
         // Check for broken links
         let broken = self.db.links().find_broken()?;
         for link in broken {
-            result.broken_links.push((link.source_note_id, link.target_slug));
+            result
+                .broken_links
+                .push((link.source_note_id, link.target_slug));
         }
 
         result.valid = result.missing_content.is_empty();
@@ -288,9 +294,18 @@ pub struct VerifyResult {
 fn toml_string(config: &VaultConfig) -> StorageResult<String> {
     let mut lines = Vec::new();
 
-    lines.push(format!("default_note_type = \"{}\"", config.default_note_type));
-    lines.push(format!("fleeting_stale_days = {}", config.fleeting_stale_days));
-    lines.push(format!("atomicity_word_limit = {}", config.atomicity_word_limit));
+    lines.push(format!(
+        "default_note_type = \"{}\"",
+        config.default_note_type
+    ));
+    lines.push(format!(
+        "fleeting_stale_days = {}",
+        config.fleeting_stale_days
+    ));
+    lines.push(format!(
+        "atomicity_word_limit = {}",
+        config.atomicity_word_limit
+    ));
 
     if let Some(ref template) = config.daily_template {
         lines.push(format!("daily_template = \"{}\"", template));

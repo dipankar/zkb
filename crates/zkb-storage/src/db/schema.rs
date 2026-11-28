@@ -62,11 +62,11 @@ impl Database {
 
     /// Get current schema version
     fn get_schema_version(&self) -> StorageResult<i32> {
-        let result: Result<i32, _> = self.conn.query_row(
-            "SELECT version FROM schema_version LIMIT 1",
-            [],
-            |row| row.get(0),
-        );
+        let result: Result<i32, _> =
+            self.conn
+                .query_row("SELECT version FROM schema_version LIMIT 1", [], |row| {
+                    row.get(0)
+                });
 
         match result {
             Ok(v) => Ok(v),
@@ -99,16 +99,18 @@ impl Database {
         // Note: no backward compatibility. Only v3->v4 migration supported.
         if old_version < 3 {
             return Err(StorageError::Migration(
-                "Database version too old. Create a new vault.".to_string()
+                "Database version too old. Create a new vault.".to_string(),
             ));
         }
 
         // Migration from version 3 to 4: Pack file attachments
         if old_version < 4 {
-            self.conn.execute_batch(r#"
+            self.conn.execute_batch(
+                r#"
                 ALTER TABLE attachments ADD COLUMN pack_offset INTEGER;
                 ALTER TABLE attachments ADD COLUMN alt_text TEXT;
-            "#)?;
+            "#,
+            )?;
         }
 
         self.set_schema_version(SCHEMA_VERSION)?;
@@ -141,35 +143,25 @@ impl Database {
 
     /// Get database statistics
     pub fn stats(&self) -> StorageResult<DbStats> {
-        let note_count: i64 = self.conn.query_row(
-            "SELECT COUNT(*) FROM notes",
-            [],
-            |row| row.get(0),
-        )?;
+        let note_count: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))?;
 
-        let link_count: i64 = self.conn.query_row(
-            "SELECT COUNT(*) FROM links",
-            [],
-            |row| row.get(0),
-        )?;
+        let link_count: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM links", [], |row| row.get(0))?;
 
-        let tag_count: i64 = self.conn.query_row(
-            "SELECT COUNT(*) FROM tags",
-            [],
-            |row| row.get(0),
-        )?;
+        let tag_count: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM tags", [], |row| row.get(0))?;
 
-        let template_count: i64 = self.conn.query_row(
-            "SELECT COUNT(*) FROM templates",
-            [],
-            |row| row.get(0),
-        )?;
+        let template_count: i64 =
+            self.conn
+                .query_row("SELECT COUNT(*) FROM templates", [], |row| row.get(0))?;
 
-        let sequence_count: i64 = self.conn.query_row(
-            "SELECT COUNT(*) FROM sequences",
-            [],
-            |row| row.get(0),
-        )?;
+        let sequence_count: i64 =
+            self.conn
+                .query_row("SELECT COUNT(*) FROM sequences", [], |row| row.get(0))?;
 
         Ok(DbStats {
             note_count: note_count as u64,

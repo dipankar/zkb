@@ -99,7 +99,9 @@ impl NoteGraph {
         visited.insert(start_id.to_string());
 
         while let Some((current_id, current_depth)) = queue.pop_front() {
-            if current_depth > 0 && let Some(info) = self.nodes.get(&current_id) {
+            if current_depth > 0
+                && let Some(info) = self.nodes.get(&current_id)
+            {
                 result.push(info.clone());
             }
 

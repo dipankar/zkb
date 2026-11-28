@@ -29,7 +29,10 @@ pub fn run(
     if output.is_json() {
         output.paginated(&result.hits, result.total, limit, 0);
     } else {
-        println!("Search results for '{}' ({} found):\n", result.query, result.total);
+        println!(
+            "Search results for '{}' ({} found):\n",
+            result.query, result.total
+        );
         for hit in &result.hits {
             println!("  {} - {}", hit.slug, hit.title);
             if !hit.snippet.is_empty() {

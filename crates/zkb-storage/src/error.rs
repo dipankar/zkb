@@ -46,7 +46,9 @@ pub enum StorageError {
     #[error("Vault is locked by another process: {path}")]
     VaultLocked { path: std::path::PathBuf },
 
-    #[error("Mirror file '{path}' diverges from canonical content (slug={slug}); call sync to reconcile")]
+    #[error(
+        "Mirror file '{path}' diverges from canonical content (slug={slug}); call sync to reconcile"
+    )]
     MirrorDrift {
         slug: String,
         path: std::path::PathBuf,

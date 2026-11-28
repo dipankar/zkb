@@ -38,7 +38,10 @@ pub fn run(
                 output.data(&serde_json::Value::Null);
             } else {
                 let date_str = date.unwrap_or("today");
-                println!("No daily note for {}. Use --create to create one.", date_str);
+                println!(
+                    "No daily note for {}. Use --create to create one.",
+                    date_str
+                );
             }
         }
     }

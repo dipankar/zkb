@@ -4,7 +4,7 @@ use chrono::Local;
 use std::collections::HashMap;
 
 use zkb_core::NoteId;
-use zkb_storage::{db::TemplateRecord, Vault};
+use zkb_storage::{Vault, db::TemplateRecord};
 
 use crate::error::{NotesError, NotesResult};
 
@@ -167,9 +167,7 @@ fn extract_variables(content: &str) -> Vec<String> {
     let mut vars: std::collections::HashSet<String> = std::collections::HashSet::new();
 
     // Built-in variables to exclude
-    let builtins = [
-        "title", "date", "datetime", "time", "year", "month", "day",
-    ];
+    let builtins = ["title", "date", "datetime", "time", "year", "month", "day"];
 
     for cap in var_regex.captures_iter(content) {
         if let Some(var) = cap.get(1) {

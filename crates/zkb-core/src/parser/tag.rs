@@ -5,19 +5,16 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 #[allow(clippy::expect_used)]
-static EXTRACT_TAG_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?:^|[\s\(])#([a-zA-Z][a-zA-Z0-9_-]*)").expect("static regex")
-});
+static EXTRACT_TAG_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?:^|[\s\(])#([a-zA-Z][a-zA-Z0-9_-]*)").expect("static regex"));
 
 #[allow(clippy::expect_used)]
-static STRIP_TAG_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?:^|[\s])#[a-zA-Z][a-zA-Z0-9_-]*").expect("static regex")
-});
+static STRIP_TAG_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?:^|[\s])#[a-zA-Z][a-zA-Z0-9_-]*").expect("static regex"));
 
 #[allow(clippy::expect_used)]
-static VALID_TAG_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[a-zA-Z][a-zA-Z0-9_-]*$").expect("static regex")
-});
+static VALID_TAG_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-zA-Z][a-zA-Z0-9_-]*$").expect("static regex"));
 
 /// Extract all #tags from content
 ///

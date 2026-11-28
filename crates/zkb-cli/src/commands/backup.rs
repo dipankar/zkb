@@ -56,8 +56,9 @@ pub async fn run(
             s3_endpoint,
             s3_region,
         } => {
-            let (bucket, key) = parse_s3_url(&from)
-                .ok_or_else(|| anyhow::anyhow!("Invalid S3 URL: {}. Expected s3://bucket/key", from))?;
+            let (bucket, key) = parse_s3_url(&from).ok_or_else(|| {
+                anyhow::anyhow!("Invalid S3 URL: {}. Expected s3://bucket/key", from)
+            })?;
 
             let config = S3Config {
                 bucket,

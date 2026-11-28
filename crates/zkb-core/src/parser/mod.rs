@@ -4,6 +4,6 @@ pub mod frontmatter;
 pub mod tag;
 pub mod wikilink;
 
-pub use frontmatter::{extract_frontmatter, Frontmatter};
+pub use frontmatter::{Frontmatter, extract_frontmatter};
 pub use tag::extract_tags;
-pub use wikilink::{extract_wikilinks, WikiLinkParsed};
+pub use wikilink::{WikiLinkParsed, extract_wikilinks};

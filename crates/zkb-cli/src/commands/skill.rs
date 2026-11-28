@@ -28,7 +28,9 @@ fn list_skill(output: &Output) -> Result<()> {
         .as_ref()
         .map(|s| s.sync_state.to_string())
         .unwrap_or_else(|| "not installed".to_string());
-    let install_path = zkb_lib::zkb_skills::zkb_skill_path().ok().map(|p| p.display().to_string());
+    let install_path = zkb_lib::zkb_skills::zkb_skill_path()
+        .ok()
+        .map(|p| p.display().to_string());
 
     if output.is_json() {
         output.data(&serde_json::json!({
@@ -65,8 +67,10 @@ fn list_skill(output: &Output) -> Result<()> {
 ///
 /// Public so the top-level `install-skill` command can dispatch here directly.
 pub fn install_skill(force: bool, output: &Output) -> Result<()> {
-    let target = zkb_lib::zkb_skills::claude_skills_dir().context("locating Claude skills directory")?;
-    let report = zkb_lib::zkb_skills::install_skill(&target, force).context("installing embedded skill")?;
+    let target =
+        zkb_lib::zkb_skills::claude_skills_dir().context("locating Claude skills directory")?;
+    let report =
+        zkb_lib::zkb_skills::install_skill(&target, force).context("installing embedded skill")?;
 
     if output.is_json() {
         output.data(&serde_json::json!({
@@ -90,7 +94,8 @@ pub fn install_skill(force: bool, output: &Output) -> Result<()> {
                 );
                 println!("Use --force to reinstall.");
             }
-            zkb_lib::zkb_skills::InstallStatus::Updated | zkb_lib::zkb_skills::InstallStatus::Reinstalled => {
+            zkb_lib::zkb_skills::InstallStatus::Updated
+            | zkb_lib::zkb_skills::InstallStatus::Reinstalled => {
                 println!(
                     "Updated skill '{}' v{} at {}",
                     report.name,
@@ -202,7 +207,9 @@ fn show_status(output: &Output) -> Result<()> {
 
             println!();
             match installed.sync_state {
-                zkb_lib::zkb_skills::SyncState::Synced => println!("Skill is in sync with embedded version."),
+                zkb_lib::zkb_skills::SyncState::Synced => {
+                    println!("Skill is in sync with embedded version.")
+                }
                 zkb_lib::zkb_skills::SyncState::OutOfDate => {
                     println!("Skill is outdated. Run 'zkb skill update' to update.");
                 }

@@ -42,7 +42,11 @@ impl<'a> SqliteStorage<'a> {
     }
 
     fn record_to_note(&self, record: NoteRecord) -> CoreStorageResult<Note> {
-        let tags = self.db.tags().get_for_note(&record.id).map_err(backend_err)?;
+        let tags = self
+            .db
+            .tags()
+            .get_for_note(&record.id)
+            .map_err(backend_err)?;
         let links = self
             .db
             .links()
@@ -98,7 +102,11 @@ impl<'a> SqliteStorage<'a> {
     }
 
     fn record_to_summary(&self, record: NoteRecord) -> CoreStorageResult<NoteSummary> {
-        let tags = self.db.tags().get_for_note(&record.id).map_err(backend_err)?;
+        let tags = self
+            .db
+            .tags()
+            .get_for_note(&record.id)
+            .map_err(backend_err)?;
         let now = chrono::Utc::now();
         Ok(NoteSummary {
             id: record.id,
@@ -141,17 +149,27 @@ impl NoteRepository for SqliteStorage<'_> {
 
     fn list(&self, query: &NoteQuery) -> CoreStorageResult<Vec<NoteSummary>> {
         let filter = query_to_filter(query);
-        let limit = if query.limit == 0 { usize::MAX } else { query.limit };
+        let limit = if query.limit == 0 {
+            usize::MAX
+        } else {
+            query.limit
+        };
         let records = self
             .db
             .notes()
             .list(&filter, SortOrder::UpdatedDesc, limit, query.offset)
             .map_err(backend_err)?;
-        records.into_iter().map(|r| self.record_to_summary(r)).collect()
+        records
+            .into_iter()
+            .map(|r| self.record_to_summary(r))
+            .collect()
     }
 
     fn count(&self, query: &NoteQuery) -> CoreStorageResult<u64> {
-        self.db.notes().count(&query_to_filter(query)).map_err(backend_err)
+        self.db
+            .notes()
+            .count(&query_to_filter(query))
+            .map_err(backend_err)
     }
 
     fn slug_exists(&self, slug: &str) -> CoreStorageResult<bool> {
@@ -190,7 +208,12 @@ impl LinkGraph for SqliteStorage<'_> {
             .map_err(backend_err)?;
         let mut out = Vec::with_capacity(incoming.len());
         for link in incoming {
-            if let Some(source) = self.db.notes().get_by_id(&link.source_note_id).map_err(backend_err)? {
+            if let Some(source) = self
+                .db
+                .notes()
+                .get_by_id(&link.source_note_id)
+                .map_err(backend_err)?
+            {
                 out.push(source.slug);
             }
         }
@@ -205,7 +228,11 @@ impl SearchIndex for SqliteStorage<'_> {
         limit: usize,
         offset: usize,
     ) -> CoreStorageResult<Vec<SearchHit>> {
-        let hits = self.db.fts().search(query, limit, offset).map_err(backend_err)?;
+        let hits = self
+            .db
+            .fts()
+            .search(query, limit, offset)
+            .map_err(backend_err)?;
         let mut out = Vec::with_capacity(hits.len());
         for h in hits {
             let slug = self

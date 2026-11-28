@@ -62,8 +62,7 @@ impl WriteGuard {
             .create(true)
             .truncate(false)
             .open(lock_path)?;
-        file.lock_exclusive()
-            .map_err(|e| StorageError::Io(e))?;
+        file.lock_exclusive().map_err(|e| StorageError::Io(e))?;
         Ok(Self { file })
     }
 }

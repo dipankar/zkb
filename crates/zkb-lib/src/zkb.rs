@@ -75,7 +75,11 @@ impl Zkb {
     // -------- Notes --------
 
     /// Create a permanent note with default settings.
-    pub fn create_note(&self, title: impl Into<String>, content: impl Into<String>) -> Result<Note> {
+    pub fn create_note(
+        &self,
+        title: impl Into<String>,
+        content: impl Into<String>,
+    ) -> Result<Note> {
         let request = CreateNoteRequest {
             title: title.into(),
             content: content.into(),
@@ -149,7 +153,10 @@ impl Zkb {
 
     /// Reconcile the vault after git operations (checkout, merge, pull).
     #[cfg(feature = "git")]
-    pub fn git_reconcile(&self, args: crate::actions::GitReconcileArgs) -> Result<crate::actions::GitReconcileOutput> {
+    pub fn git_reconcile(
+        &self,
+        args: crate::actions::GitReconcileArgs,
+    ) -> Result<crate::actions::GitReconcileOutput> {
         crate::actions::git_reconcile(&self.vault, args)
     }
 

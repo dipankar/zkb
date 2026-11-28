@@ -6,9 +6,9 @@
 use std::collections::{HashMap, HashSet};
 
 use zkb_core::metrics::{
-    BridgeConnection, ClusterInfo, DanglingRef, NodeMetrics, NoteRef,
-    RetrievalResult, RetrievedNote, StaleNote, Suggestion, SuggestionType,
-    SynthesisAgenda, TagAnalysis, TagCooccurrence, WalkStep,
+    BridgeConnection, ClusterInfo, DanglingRef, NodeMetrics, NoteRef, RetrievalResult,
+    RetrievedNote, StaleNote, Suggestion, SuggestionType, SynthesisAgenda, TagAnalysis,
+    TagCooccurrence, WalkStep,
 };
 use zkb_storage::Vault;
 
@@ -48,7 +48,7 @@ impl<'a> SynthesisService<'a> {
              GROUP BY nt1.note_id, nt2.note_id
              HAVING COUNT(DISTINCT nt1.tag_id) >= ?1
              ORDER BY shared_tags DESC
-             LIMIT 50"
+             LIMIT 50",
         )?;
 
         let rows = stmt.query_map(rusqlite::params![min_shared_tags], |row| {
@@ -94,7 +94,7 @@ impl<'a> SynthesisService<'a> {
              )
              WHERE n1.id != n3.id
                AND direct.id IS NULL
-             LIMIT 50"
+             LIMIT 50",
         )?;
 
         let rows = stmt.query_map([], |row| {
@@ -133,13 +133,15 @@ impl<'a> SynthesisService<'a> {
                 "SELECT id, slug, title, note_type FROM notes WHERE slug = ?1 OR id = ?1",
                 rusqlite::params![id],
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-            ).ok()
+            )
+            .ok()
         } else {
             conn.query_row(
                 "SELECT id, slug, title, note_type FROM notes ORDER BY RANDOM() LIMIT 1",
                 [],
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-            ).ok()
+            )
+            .ok()
         };
 
         let Some((mut current_id, slug, title, note_type)) = start_note else {
@@ -148,44 +150,71 @@ impl<'a> SynthesisService<'a> {
 
         path.push(WalkStep {
             step: 0,
-            note: NoteRef { id: current_id.clone(), slug, title, note_type },
+            note: NoteRef {
+                id: current_id.clone(),
+                slug,
+                title,
+                note_type,
+            },
             link_type: None,
             was_random_restart: false,
         });
 
         for step in 1..=steps {
             // Try to follow a random outgoing link
-            let next: Option<(String, String, String, String, String)> = conn.query_row(
-                "SELECT n.id, n.slug, n.title, n.note_type, l.link_type
+            let next: Option<(String, String, String, String, String)> = conn
+                .query_row(
+                    "SELECT n.id, n.slug, n.title, n.note_type, l.link_type
                  FROM links l
                  INNER JOIN notes n ON l.target_note_id = n.id
                  WHERE l.source_note_id = ?1
                  ORDER BY RANDOM() LIMIT 1",
-                rusqlite::params![current_id],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
-            ).ok();
+                    rusqlite::params![current_id],
+                    |row| {
+                        Ok((
+                            row.get(0)?,
+                            row.get(1)?,
+                            row.get(2)?,
+                            row.get(3)?,
+                            row.get(4)?,
+                        ))
+                    },
+                )
+                .ok();
 
             if let Some((id, slug, title, note_type, link_type)) = next {
                 current_id = id.clone();
                 path.push(WalkStep {
                     step,
-                    note: NoteRef { id, slug, title, note_type },
+                    note: NoteRef {
+                        id,
+                        slug,
+                        title,
+                        note_type,
+                    },
                     link_type: Some(link_type),
                     was_random_restart: false,
                 });
             } else {
                 // Random restart (with probability 1.0 since we have no outgoing links)
-                let restart: Option<(String, String, String, String)> = conn.query_row(
-                    "SELECT id, slug, title, note_type FROM notes ORDER BY RANDOM() LIMIT 1",
-                    [],
-                    |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-                ).ok();
+                let restart: Option<(String, String, String, String)> = conn
+                    .query_row(
+                        "SELECT id, slug, title, note_type FROM notes ORDER BY RANDOM() LIMIT 1",
+                        [],
+                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+                    )
+                    .ok();
 
                 if let Some((id, slug, title, note_type)) = restart {
                     current_id = id.clone();
                     path.push(WalkStep {
                         step,
-                        note: NoteRef { id, slug, title, note_type },
+                        note: NoteRef {
+                            id,
+                            slug,
+                            title,
+                            note_type,
+                        },
                         link_type: None,
                         was_random_restart: true,
                     });
@@ -259,7 +288,7 @@ impl<'a> SynthesisService<'a> {
              WHERE t1.id < t2.id
              GROUP BY t1.id, t2.id
              ORDER BY cooccurrence DESC
-             LIMIT 50"
+             LIMIT 50",
         )?;
 
         let cooccurrences: Vec<TagCooccurrence> = stmt
@@ -273,9 +302,7 @@ impl<'a> SynthesisService<'a> {
             .filter_map(|r| r.ok())
             .collect();
 
-        let total_tags: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM tags", [], |row| row.get(0),
-        )?;
+        let total_tags: u64 = conn.query_row("SELECT COUNT(*) FROM tags", [], |row| row.get(0))?;
 
         Ok(TagAnalysis {
             cooccurrences,
@@ -289,9 +316,7 @@ impl<'a> SynthesisService<'a> {
         let conn = self.vault.db().conn();
 
         // Get all notes
-        let mut stmt = conn.prepare(
-            "SELECT id, slug, title FROM notes"
-        )?;
+        let mut stmt = conn.prepare("SELECT id, slug, title FROM notes")?;
         let notes: Vec<(String, String, String)> = stmt
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
             .filter_map(|r| r.ok())
@@ -299,7 +324,7 @@ impl<'a> SynthesisService<'a> {
 
         // Build adjacency
         let mut stmt = conn.prepare(
-            "SELECT source_note_id, target_note_id FROM links WHERE target_note_id IS NOT NULL"
+            "SELECT source_note_id, target_note_id FROM links WHERE target_note_id IS NOT NULL",
         )?;
         let edges: Vec<(String, String)> = stmt
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
@@ -375,7 +400,11 @@ impl<'a> SynthesisService<'a> {
         }
 
         // Sort by PageRank descending
-        metrics.sort_by(|a, b| b.pagerank.partial_cmp(&a.pagerank).unwrap_or(std::cmp::Ordering::Equal));
+        metrics.sort_by(|a, b| {
+            b.pagerank
+                .partial_cmp(&a.pagerank)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
 
         Ok(metrics)
     }
@@ -386,7 +415,11 @@ impl<'a> SynthesisService<'a> {
     /// 1. FTS5 search for initial candidates
     /// 2. Expand via link traversal (1-2 hops)
     /// 3. Return ordered context
-    pub fn retrieve_context(&self, query: &str, max_notes: usize) -> SynthesisResult<RetrievalResult> {
+    pub fn retrieve_context(
+        &self,
+        query: &str,
+        max_notes: usize,
+    ) -> SynthesisResult<RetrievalResult> {
         let conn = self.vault.db().conn();
 
         // Step 1: FTS search
@@ -397,7 +430,7 @@ impl<'a> SynthesisService<'a> {
              INNER JOIN notes n ON fts.note_id = n.id
              WHERE notes_fts MATCH ?1
              ORDER BY rank
-             LIMIT ?2"
+             LIMIT ?2",
         )?;
 
         let primary: Vec<RetrievedNote> = stmt
@@ -428,7 +461,7 @@ impl<'a> SynthesisService<'a> {
                  FROM links l
                  INNER JOIN notes n ON l.target_note_id = n.id
                  WHERE l.source_note_id = ?1 AND l.target_note_id IS NOT NULL
-                 LIMIT 5"
+                 LIMIT 5",
             )?;
 
             let linked: Vec<RetrievedNote> = stmt
@@ -487,9 +520,9 @@ impl<'a> SynthesisService<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use zkb_notes::crud::{CreateNoteRequest, NoteService};
     use tempfile::TempDir;
     use zkb_core::NoteType;
+    use zkb_notes::crud::{CreateNoteRequest, NoteService};
     use zkb_storage::VaultConfig;
 
     fn setup() -> (Vault, TempDir) {
@@ -520,7 +553,8 @@ mod tests {
             content: "Links to [[nonexistent-note]] here".to_string(),
             note_type: NoteType::Permanent,
             ..Default::default()
-        }).unwrap();
+        })
+        .unwrap();
 
         let service = SynthesisService::new(&vault);
         let opportunities = service.find_exploration_opportunities().unwrap();
@@ -548,19 +582,22 @@ mod tests {
             content: "Links to [[spoke1]] and [[spoke2]]".to_string(),
             note_type: NoteType::Structure,
             ..Default::default()
-        }).unwrap();
+        })
+        .unwrap();
 
         ns.create(CreateNoteRequest {
             title: "Spoke1".to_string(),
             content: "Content".to_string(),
             ..Default::default()
-        }).unwrap();
+        })
+        .unwrap();
 
         ns.create(CreateNoteRequest {
             title: "Spoke2".to_string(),
             content: "Content".to_string(),
             ..Default::default()
-        }).unwrap();
+        })
+        .unwrap();
 
         let service = SynthesisService::new(&vault);
         let metrics = service.compute_centrality().unwrap();
@@ -581,7 +618,8 @@ mod tests {
             content: "Rust is a systems programming language focused on safety".to_string(),
             tags: vec!["rust".to_string(), "programming".to_string()],
             ..Default::default()
-        }).unwrap();
+        })
+        .unwrap();
 
         let service = SynthesisService::new(&vault);
         let result = service.retrieve_context("rust programming", 10).unwrap();

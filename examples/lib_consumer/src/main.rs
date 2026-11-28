@@ -4,8 +4,8 @@
 //! through the library facade alone — no direct dependencies on zkb-core /
 //! zkb-storage / zkb-ops.
 
-use zkb_lib::actions;
 use zkb_lib::Zkb;
+use zkb_lib::actions;
 
 fn main() -> Result<(), zkb_lib::Error> {
     let tmp = tempfile::tempdir()?;
@@ -92,7 +92,9 @@ fn main() -> Result<(), zkb_lib::Error> {
     println!("→ backlinks for 'transformer'");
     let bl = actions::backlinks(
         zkb.vault(),
-        actions::BacklinksArgs { identifier: "transformer".into() },
+        actions::BacklinksArgs {
+            identifier: "transformer".into(),
+        },
     )?;
     println!("  {} incoming wikilinks", bl.backlinks.len());
 
@@ -116,14 +118,23 @@ fn main() -> Result<(), zkb_lib::Error> {
 
     println!("→ stats");
     let s = actions::stats(zkb.vault())?;
-    println!("  notes={} links={} tags={}", s.stats.note_count, s.stats.link_count, s.stats.tag_count);
+    println!(
+        "  notes={} links={} tags={}",
+        s.stats.note_count, s.stats.link_count, s.stats.tag_count
+    );
 
     println!("→ tag list");
     let tags = actions::tag_list(zkb.vault(), actions::TagListArgs::default())?;
     println!("  {} tags", tags.tags.len());
 
     println!("→ daily note (create-if-missing)");
-    let d = actions::daily(zkb.vault(), actions::DailyArgs { create: true, ..Default::default() })?;
+    let d = actions::daily(
+        zkb.vault(),
+        actions::DailyArgs {
+            create: true,
+            ..Default::default()
+        },
+    )?;
     if let Some(daily) = d.daily {
         println!("  daily slug={}, title={}", daily.slug, daily.title);
     }

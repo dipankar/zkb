@@ -24,14 +24,9 @@ pub enum QualityWarning {
     /// Literature note has no source URL or authors
     LiteratureWithoutSource,
     /// Note exceeds atomicity word limit
-    NoteTooLong {
-        word_count: u32,
-        limit: u32,
-    },
+    NoteTooLong { word_count: u32, limit: u32 },
     /// Fleeting note has not been processed within threshold
-    StaleFleetingNote {
-        age_days: u32,
-    },
+    StaleFleetingNote { age_days: u32 },
     /// Note has no links in either direction (true orphan)
     OrphanNote,
     /// Note has incoming links but no outgoing (dead end)

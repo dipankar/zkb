@@ -1,6 +1,6 @@
 //! Research workflow command implementations
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use zkb_lib::zkb_core::research::{ResearchStatus, SourceMetadata};
 use zkb_lib::zkb_notes::ResearchService;
 use zkb_lib::zkb_storage::Vault;
@@ -13,20 +13,14 @@ pub fn run(vault: &Vault, action: ResearchCommands, output: &Output) -> Result<(
 
     match action {
         ResearchCommands::Status { note, status } => {
-            let status: ResearchStatus = status
-                .parse()
-                .map_err(|e: String| anyhow!(e))?;
+            let status: ResearchStatus = status.parse().map_err(|e: String| anyhow!(e))?;
 
             let meta = service.set_status(&note, status)?;
 
             if output.is_json() {
                 output.data(&meta);
             } else {
-                output.success(&format!(
-                    "Set {} status to {}",
-                    note,
-                    meta.research_status
-                ));
+                output.success(&format!("Set {} status to {}", note, meta.research_status));
             }
         }
 
@@ -68,9 +62,7 @@ pub fn run(vault: &Vault, action: ResearchCommands, output: &Output) -> Result<(
             let notes = if archived {
                 service.list_archived()?
             } else if let Some(status_str) = status {
-                let status: ResearchStatus = status_str
-                    .parse()
-                    .map_err(|e: String| anyhow!(e))?;
+                let status: ResearchStatus = status_str.parse().map_err(|e: String| anyhow!(e))?;
                 service.list_by_status(status)?
             } else {
                 // Default to showing all unread
@@ -87,7 +79,8 @@ pub fn run(vault: &Vault, action: ResearchCommands, output: &Output) -> Result<(
                     for note in &notes {
                         println!("  {} - {}", note.slug, note.title);
                         if !note.tags.is_empty() {
-                            let tags: Vec<String> = note.tags.iter().map(|t| format!("#{}", t)).collect();
+                            let tags: Vec<String> =
+                                note.tags.iter().map(|t| format!("#{}", t)).collect();
                             println!("    {}", tags.join(" "));
                         }
                     }

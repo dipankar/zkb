@@ -10,14 +10,24 @@ use zkb_lib::zkb_storage::Vault;
 
 use crate::output::Output;
 
-pub fn run(vault: &Vault, path: &Path, pattern: &str, dry_run: bool, output: &Output) -> Result<()> {
+pub fn run(
+    vault: &Vault,
+    path: &Path,
+    pattern: &str,
+    dry_run: bool,
+    output: &Output,
+) -> Result<()> {
     let service = ImportService::new(vault);
 
     if !output.is_json() {
         if dry_run {
             println!("Dry run - no changes will be made\n");
         }
-        println!("Importing from {} with pattern {}\n", path.display(), pattern);
+        println!(
+            "Importing from {} with pattern {}\n",
+            path.display(),
+            pattern
+        );
     }
 
     let report = service.import_directory(path, pattern, dry_run)?;

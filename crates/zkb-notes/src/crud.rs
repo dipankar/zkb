@@ -3,12 +3,13 @@
 use chrono::Utc;
 
 use zkb_core::{
+    ContentHash, Note, NoteId, NoteMeta, NoteType, QualityWarning, Slug, WikiLink,
     parser::{extract_tags, extract_wikilinks},
-    quality, ContentHash, Note, NoteId, NoteMeta, NoteType, QualityWarning, Slug, WikiLink,
+    quality,
 };
 use zkb_storage::{
-    db::{LinkRecord, NoteFilter, NoteRecord, SortOrder},
     DriftAction, MirrorFrontmatter, Vault,
+    db::{LinkRecord, NoteFilter, NoteRecord, SortOrder},
 };
 
 use crate::error::{NotesError, NotesResult};
@@ -252,10 +253,9 @@ impl<'a> NoteService<'a> {
         {
             warnings.push(QualityWarning::LiteratureWithoutSource);
         }
-        if let Some(w) = quality::check_atomicity(
-            &request.content,
-            self.vault.config().atomicity_word_limit,
-        ) {
+        if let Some(w) =
+            quality::check_atomicity(&request.content, self.vault.config().atomicity_word_limit)
+        {
             warnings.push(w);
         }
 
@@ -335,7 +335,9 @@ impl<'a> NoteService<'a> {
     /// Update a note
     pub fn update(&self, identifier: &str, request: UpdateNoteRequest) -> NotesResult<Note> {
         let _write_guard = self.vault.lock_for_write()?;
-        let existing = self.get(identifier)?.ok_or_else(|| NotesError::NoteNotFound(identifier.to_string()))?;
+        let existing = self
+            .get(identifier)?
+            .ok_or_else(|| NotesError::NoteNotFound(identifier.to_string()))?;
 
         let title = request.title.unwrap_or(existing.meta.title.clone());
         let content = request.content.unwrap_or(existing.content.clone());
@@ -391,7 +393,11 @@ impl<'a> NoteService<'a> {
             folgezettel_id: existing.meta.folgezettel_id.clone(),
             source_url: existing.meta.source_url.clone(),
             source_authors: source_authors_json,
-            promoted_from: existing.meta.promoted_from.as_ref().map(|id| id.to_string()),
+            promoted_from: existing
+                .meta
+                .promoted_from
+                .as_ref()
+                .map(|id| id.to_string()),
             promoted_at: existing.meta.promoted_at.map(|dt| dt.to_rfc3339()),
         };
 
@@ -436,12 +442,10 @@ impl<'a> NoteService<'a> {
         }
 
         // Update FTS index
-        self.vault.db().fts().index(
-            &existing.meta.id.to_string(),
-            &title,
-            &content,
-            &tags,
-        )?;
+        self.vault
+            .db()
+            .fts()
+            .index(&existing.meta.id.to_string(), &title, &content, &tags)?;
 
         let updated = self
             .get(&existing.meta.id.to_string())?
@@ -514,7 +518,9 @@ impl<'a> NoteService<'a> {
 
     /// Get backlinks to a note
     pub fn backlinks(&self, identifier: &str) -> NotesResult<Vec<BacklinkInfo>> {
-        let note = self.get(identifier)?.ok_or_else(|| NotesError::NoteNotFound(identifier.to_string()))?;
+        let note = self
+            .get(identifier)?
+            .ok_or_else(|| NotesError::NoteNotFound(identifier.to_string()))?;
 
         let links = self
             .vault
@@ -593,7 +599,12 @@ mod tests {
             })
             .unwrap();
 
-        assert!(result.warnings.iter().any(|w| matches!(w, QualityWarning::PermanentWithoutLinks)));
+        assert!(
+            result
+                .warnings
+                .iter()
+                .any(|w| matches!(w, QualityWarning::PermanentWithoutLinks))
+        );
     }
 
     #[test]

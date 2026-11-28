@@ -1,7 +1,7 @@
 //! Note CRUD operations
 
 use chrono::{DateTime, Utc};
-use rusqlite::{params, Connection, Row};
+use rusqlite::{Connection, Row, params};
 use serde::{Deserialize, Serialize};
 
 use zkb_core::{ContentHash, NoteId, NoteType, Slug};
@@ -195,10 +195,9 @@ impl<'a> Notes<'a> {
 
     /// Delete a note by ID
     pub fn delete(&self, id: &str) -> StorageResult<bool> {
-        let rows = self.conn.execute(
-            "DELETE FROM notes WHERE id = ?1",
-            params![id],
-        )?;
+        let rows = self
+            .conn
+            .execute("DELETE FROM notes WHERE id = ?1", params![id])?;
         Ok(rows > 0)
     }
 
@@ -243,7 +242,8 @@ impl<'a> Notes<'a> {
         params_vec.push(Box::new(limit as i64));
         params_vec.push(Box::new(offset as i64));
 
-        let params_refs: Vec<&dyn rusqlite::ToSql> = params_vec.iter().map(|p| p.as_ref()).collect();
+        let params_refs: Vec<&dyn rusqlite::ToSql> =
+            params_vec.iter().map(|p| p.as_ref()).collect();
 
         let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt.query_map(params_refs.as_slice(), NoteRecord::from_row)?;
@@ -281,9 +281,12 @@ impl<'a> Notes<'a> {
             sql.push_str(&conditions.join(" AND "));
         }
 
-        let params_refs: Vec<&dyn rusqlite::ToSql> = params_vec.iter().map(|p| p.as_ref()).collect();
+        let params_refs: Vec<&dyn rusqlite::ToSql> =
+            params_vec.iter().map(|p| p.as_ref()).collect();
 
-        let count: i64 = self.conn.query_row(&sql, params_refs.as_slice(), |row| row.get(0))?;
+        let count: i64 = self
+            .conn
+            .query_row(&sql, params_refs.as_slice(), |row| row.get(0))?;
         Ok(count as u64)
     }
 
@@ -420,7 +423,9 @@ mod tests {
             notes.insert(&record).unwrap();
         }
 
-        let list = notes.list(&NoteFilter::default(), SortOrder::TitleAsc, 10, 0).unwrap();
+        let list = notes
+            .list(&NoteFilter::default(), SortOrder::TitleAsc, 10, 0)
+            .unwrap();
         assert_eq!(list.len(), 5);
     }
 }

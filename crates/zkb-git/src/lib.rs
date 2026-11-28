@@ -17,8 +17,6 @@ pub mod reconcile;
 pub use conflict::{check_file, has_conflict_markers};
 pub use context::{GitChange, GitContext};
 pub use error::{GitError, GitResult};
-pub use guard::{
-    GitDriftInfo, GitReconcileReport, GitReconcileStrategy, GitVaultGuard,
-};
-pub use ignore::{ensure_gitignore, GitignoreStatus};
-pub use reconcile::{rebuild_from_mirrors, RebuildReport};
+pub use guard::{GitDriftInfo, GitReconcileReport, GitReconcileStrategy, GitVaultGuard};
+pub use ignore::{GitignoreStatus, ensure_gitignore};
+pub use reconcile::{RebuildReport, rebuild_from_mirrors};

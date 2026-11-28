@@ -4,8 +4,8 @@ use std::path::Path;
 
 use glob::glob;
 
-use zkb_core::parser::extract_frontmatter;
 use zkb_core::NoteType;
+use zkb_core::parser::extract_frontmatter;
 
 use crate::crud::{CreateNoteRequest, NoteService};
 use crate::error::{NotesError, NotesResult};

@@ -40,20 +40,20 @@ fn parse_wikilink_inner(input: &str) -> IResult<&str, WikiLinkParsed> {
     let target_chars = take_while1(|c: char| c != '|' && c != ']' && c != '\n');
 
     // Match the optional |display_text part
-    let display_part = opt(tuple((
-        tag("|"),
-        take_until("]]"),
-    )));
+    let display_part = opt(tuple((tag("|"), take_until("]]"))));
 
     let inner = tuple((citation_prefix, target_chars, display_part));
 
     let parser = delimited(tag("[["), inner, tag("]]"));
 
-    map(parser, |(caret, target, display_opt): (Option<&str>, &str, Option<(&str, &str)>)| WikiLinkParsed {
-        target: target.trim().to_string(),
-        display_text: display_opt.map(|(_, text)| text.trim().to_string()),
-        is_citation: caret.is_some(),
-    })(input)
+    map(
+        parser,
+        |(caret, target, display_opt): (Option<&str>, &str, Option<(&str, &str)>)| WikiLinkParsed {
+            target: target.trim().to_string(),
+            display_text: display_opt.map(|(_, text)| text.trim().to_string()),
+            is_citation: caret.is_some(),
+        },
+    )(input)
 }
 
 /// Parse a wiki-link that might appear anywhere in a string
@@ -73,7 +73,9 @@ pub fn extract_wikilinks(content: &str) -> Vec<WikiLink> {
     for (line_num, line) in content.lines().enumerate() {
         for cap in LINK_RE.captures_iter(line) {
             let is_citation = cap.get(1).is_some();
-            let Some(target_match) = cap.get(2) else { continue };
+            let Some(target_match) = cap.get(2) else {
+                continue;
+            };
             let target = target_match.as_str().trim();
             let display_text = cap.get(3).map(|m| m.as_str().trim().to_string());
 
@@ -83,8 +85,7 @@ pub fn extract_wikilinks(content: &str) -> Vec<WikiLink> {
                 LinkType::Reference
             };
 
-            let mut link = WikiLink::new(target, line_num as u32 + 1)
-                .with_link_type(link_type);
+            let mut link = WikiLink::new(target, line_num as u32 + 1).with_link_type(link_type);
 
             if let Some(text) = display_text {
                 link = link.with_display_text(text);
@@ -128,8 +129,11 @@ pub fn has_citations(content: &str) -> bool {
 pub fn strip_wikilinks(content: &str) -> String {
     let mut result = content.to_string();
     for cap in STRIP_LINK_RE.captures_iter(content) {
-        let Some(full_match) = cap.get(0) else { continue };
-        let replacement = cap.get(2)
+        let Some(full_match) = cap.get(0) else {
+            continue;
+        };
+        let replacement = cap
+            .get(2)
             .or_else(|| cap.get(1))
             .map(|m| m.as_str())
             .unwrap_or("");

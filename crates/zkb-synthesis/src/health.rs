@@ -3,9 +3,7 @@
 //! Health score, quality metrics, and Zettelkasten principle validation.
 
 use zkb_core::{
-    metrics::{
-        AtomicityViolation, ConnectivityStats, HealthReport, NoteRef, StaleNote,
-    },
+    metrics::{AtomicityViolation, ConnectivityStats, HealthReport, NoteRef, StaleNote},
     quality::{self, QualityWarning},
 };
 use zkb_storage::Vault;
@@ -34,7 +32,9 @@ impl<'a> HealthService<'a> {
 
         let mut warnings = Vec::new();
         for s in &stale {
-            warnings.push(QualityWarning::StaleFleetingNote { age_days: s.age_days });
+            warnings.push(QualityWarning::StaleFleetingNote {
+                age_days: s.age_days,
+            });
         }
         for _ in &unlinked {
             warnings.push(QualityWarning::PermanentWithoutLinks);
@@ -47,7 +47,12 @@ impl<'a> HealthService<'a> {
         }
 
         let score = self.compute_health_score(
-            &connectivity, &stale, &unlinked, &orphans, &no_source, &atomicity,
+            &connectivity,
+            &stale,
+            &unlinked,
+            &orphans,
+            &no_source,
+            &atomicity,
         );
 
         Ok(HealthReport {
@@ -74,7 +79,7 @@ impl<'a> HealthService<'a> {
              FROM notes
              WHERE note_type = 'fleeting'
                AND CAST(julianday('now') - julianday(created_at) AS INTEGER) >= ?1
-             ORDER BY created_at ASC"
+             ORDER BY created_at ASC",
         )?;
 
         let rows = stmt.query_map(rusqlite::params![threshold], |row| {
@@ -105,7 +110,7 @@ impl<'a> HealthService<'a> {
              FROM notes n
              LEFT JOIN links l ON n.id = l.source_note_id
              WHERE n.note_type = 'permanent'
-               AND l.id IS NULL"
+               AND l.id IS NULL",
         )?;
 
         let rows = stmt.query_map([], |row| {
@@ -128,7 +133,7 @@ impl<'a> HealthService<'a> {
              FROM notes
              WHERE note_type = 'literature'
                AND (source_url IS NULL OR source_url = '')
-               AND (source_authors IS NULL OR source_authors = '' OR source_authors = '[]')"
+               AND (source_authors IS NULL OR source_authors = '' OR source_authors = '[]')",
         )?;
 
         let rows = stmt.query_map([], |row| {
@@ -151,7 +156,7 @@ impl<'a> HealthService<'a> {
              FROM notes n
              LEFT JOIN links l1 ON n.id = l1.source_note_id
              LEFT JOIN links l2 ON n.id = l2.target_note_id
-             WHERE l1.id IS NULL AND l2.id IS NULL"
+             WHERE l1.id IS NULL AND l2.id IS NULL",
         )?;
 
         let rows = stmt.query_map([], |row| {
@@ -175,7 +180,7 @@ impl<'a> HealthService<'a> {
              INNER JOIN links l2 ON n.id = l2.target_note_id
              LEFT JOIN links l1 ON n.id = l1.source_note_id
              WHERE l1.id IS NULL
-             GROUP BY n.id"
+             GROUP BY n.id",
         )?;
 
         let rows = stmt.query_map([], |row| {
@@ -196,9 +201,7 @@ impl<'a> HealthService<'a> {
         let conn = self.vault.db().conn();
 
         // SQLite word count approximation via length difference
-        let mut stmt = conn.prepare(
-            "SELECT id, slug, title, note_type, content FROM notes"
-        )?;
+        let mut stmt = conn.prepare("SELECT id, slug, title, note_type, content FROM notes")?;
 
         let rows = stmt.query_map([], |row| {
             let content: String = row.get(4)?;
@@ -232,27 +235,21 @@ impl<'a> HealthService<'a> {
     pub fn connectivity_stats(&self) -> SynthesisResult<ConnectivityStats> {
         let conn = self.vault.db().conn();
 
-        let total_notes: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM notes", [], |row| row.get(0),
-        )?;
+        let total_notes: u64 =
+            conn.query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))?;
 
-        let total_links: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM links", [], |row| row.get(0),
-        )?;
+        let total_links: u64 =
+            conn.query_row("SELECT COUNT(*) FROM links", [], |row| row.get(0))?;
 
         // Notes by type
-        let mut stmt = conn.prepare(
-            "SELECT note_type, COUNT(*) FROM notes GROUP BY note_type"
-        )?;
+        let mut stmt = conn.prepare("SELECT note_type, COUNT(*) FROM notes GROUP BY note_type")?;
         let notes_by_type: std::collections::HashMap<String, u64> = stmt
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
             .filter_map(|r| r.ok())
             .collect();
 
         // Links by type
-        let mut stmt = conn.prepare(
-            "SELECT link_type, COUNT(*) FROM links GROUP BY link_type"
-        )?;
+        let mut stmt = conn.prepare("SELECT link_type, COUNT(*) FROM links GROUP BY link_type")?;
         let links_by_type: std::collections::HashMap<String, u64> = stmt
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
             .filter_map(|r| r.ok())
@@ -286,9 +283,7 @@ impl<'a> HealthService<'a> {
 
     /// Compute connectivity ratio via recursive CTE
     fn compute_connectivity_ratio(&self, conn: &rusqlite::Connection) -> SynthesisResult<f64> {
-        let total: u64 = conn.query_row(
-            "SELECT COUNT(*) FROM notes", [], |row| row.get(0),
-        )?;
+        let total: u64 = conn.query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))?;
 
         if total == 0 {
             return Ok(1.0);
@@ -364,8 +359,12 @@ impl<'a> HealthService<'a> {
         let atomicity_ratio = 1.0 - (atomicity.len() as f64 / total as f64).min(1.0);
         let atomicity_score = atomicity_ratio * 100.0 * 0.10;
 
-        let total_score = connectivity_score + density_score + orphan_score
-            + processing_score + source_score + atomicity_score;
+        let total_score = connectivity_score
+            + density_score
+            + orphan_score
+            + processing_score
+            + source_score
+            + atomicity_score;
 
         (total_score as u32).min(100)
     }
@@ -374,9 +373,9 @@ impl<'a> HealthService<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use zkb_notes::crud::{CreateNoteRequest, NoteService};
     use tempfile::TempDir;
     use zkb_core::NoteType;
+    use zkb_notes::crud::{CreateNoteRequest, NoteService};
     use zkb_storage::VaultConfig;
 
     fn setup() -> (Vault, TempDir) {
@@ -400,12 +399,14 @@ mod tests {
         let (vault, _dir) = setup();
         let note_service = NoteService::new(&vault);
 
-        note_service.create(CreateNoteRequest {
-            title: "Orphan Note".to_string(),
-            content: "No links here".to_string(),
-            note_type: NoteType::Permanent,
-            ..Default::default()
-        }).unwrap();
+        note_service
+            .create(CreateNoteRequest {
+                title: "Orphan Note".to_string(),
+                content: "No links here".to_string(),
+                note_type: NoteType::Permanent,
+                ..Default::default()
+            })
+            .unwrap();
 
         let health = HealthService::new(&vault);
         let orphans = health.orphans().unwrap();
@@ -418,12 +419,14 @@ mod tests {
         let (vault, _dir) = setup();
         let note_service = NoteService::new(&vault);
 
-        note_service.create(CreateNoteRequest {
-            title: "No Outgoing".to_string(),
-            content: "Just text, no links".to_string(),
-            note_type: NoteType::Permanent,
-            ..Default::default()
-        }).unwrap();
+        note_service
+            .create(CreateNoteRequest {
+                title: "No Outgoing".to_string(),
+                content: "Just text, no links".to_string(),
+                note_type: NoteType::Permanent,
+                ..Default::default()
+            })
+            .unwrap();
 
         let health = HealthService::new(&vault);
         let unlinked = health.unlinked_permanent().unwrap();
@@ -435,12 +438,14 @@ mod tests {
         let (vault, _dir) = setup();
         let note_service = NoteService::new(&vault);
 
-        note_service.create(CreateNoteRequest {
-            title: "No Source".to_string(),
-            content: "Literature note without source".to_string(),
-            note_type: NoteType::Literature,
-            ..Default::default()
-        }).unwrap();
+        note_service
+            .create(CreateNoteRequest {
+                title: "No Source".to_string(),
+                content: "Literature note without source".to_string(),
+                note_type: NoteType::Literature,
+                ..Default::default()
+            })
+            .unwrap();
 
         let health = HealthService::new(&vault);
         let no_source = health.sourceless_literature().unwrap();

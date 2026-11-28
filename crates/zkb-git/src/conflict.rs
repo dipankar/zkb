@@ -15,7 +15,10 @@ static CONFLICT_END: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^>>>>>>>\s"
 /// Check whether a file contains git conflict markers.
 pub fn has_conflict_markers(content: &str) -> bool {
     for line in content.lines() {
-        if CONFLICT_START.is_match(line) || CONFLICT_MID.is_match(line) || CONFLICT_END.is_match(line) {
+        if CONFLICT_START.is_match(line)
+            || CONFLICT_MID.is_match(line)
+            || CONFLICT_END.is_match(line)
+        {
             return true;
         }
     }
@@ -47,7 +50,9 @@ mod tests {
 
     #[test]
     fn detects_start_marker() {
-        assert!(has_conflict_markers("<<<<<<< HEAD\nA\n=======\nB\n>>>>>>> branch"));
+        assert!(has_conflict_markers(
+            "<<<<<<< HEAD\nA\n=======\nB\n>>>>>>> branch"
+        ));
     }
 
     #[test]
@@ -62,6 +67,8 @@ mod tests {
 
     #[test]
     fn no_false_positive_in_body() {
-        assert!(!has_conflict_markers("This <<<<<<< is just a markdown arrow."));
+        assert!(!has_conflict_markers(
+            "This <<<<<<< is just a markdown arrow."
+        ));
     }
 }

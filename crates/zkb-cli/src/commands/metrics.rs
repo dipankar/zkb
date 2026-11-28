@@ -31,9 +31,7 @@ pub fn run(vault: &Vault, action: MetricsCommands, output: &Output) -> Result<()
             }
         }
         MetricsCommands::Show { note } => {
-            let found = metrics
-                .iter()
-                .find(|m| m.slug == note || m.note_id == note);
+            let found = metrics.iter().find(|m| m.slug == note || m.note_id == note);
             match found {
                 Some(m) if output.is_json() => output.data(m),
                 Some(m) => {

@@ -3,20 +3,21 @@
 use std::path::PathBuf;
 
 use rmcp::{
-    ServerHandler, ServiceExt, tool, tool_handler, tool_router,
+    ServerHandler, ServiceExt,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
     model::ServerInfo,
+    tool, tool_handler, tool_router,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use zkb_core::NoteType;
 use zkb_notes::crud::{CreateNoteRequest, NoteService, UpdateNoteRequest};
-use zkb_synthesis::health::HealthService;
 use zkb_notes::promote::PromoteService;
 use zkb_search::search::SearchService;
-use zkb_synthesis::synthesis::SynthesisService;
 use zkb_storage::{TenantRegistry, Vault, resolve_root};
+use zkb_synthesis::health::HealthService;
+use zkb_synthesis::synthesis::SynthesisService;
 
 /// MCP server for Zettelkasten Knowledge Base
 #[derive(Clone)]
@@ -35,7 +36,9 @@ impl ZkbMcpServer {
 
     fn open_vault(&self, tenant: &str) -> Result<Vault, String> {
         let registry = TenantRegistry::open(&self.root).map_err(|e| format!("Registry: {e}"))?;
-        registry.open_vault(tenant).map_err(|e| format!("Tenant '{}': {}", tenant, e))
+        registry
+            .open_vault(tenant)
+            .map_err(|e| format!("Tenant '{}': {}", tenant, e))
     }
 
     fn open_registry(&self) -> Result<TenantRegistry, String> {
@@ -184,7 +187,10 @@ impl ZkbMcpServer {
     /// List all knowledge bases (tenants)
     #[tool(description = "List all tenants (knowledge bases) with metadata")]
     pub async fn list_tenants(&self, _params: Parameters<()>) -> String {
-        match self.open_registry().and_then(|r| r.list_tenants().map_err(|e| e.to_string())) {
+        match self
+            .open_registry()
+            .and_then(|r| r.list_tenants().map_err(|e| e.to_string()))
+        {
             Ok(tenants) => serde_json::to_string_pretty(&tenants).unwrap_or_default(),
             Err(e) => format!("Error: {e}"),
         }
@@ -195,7 +201,8 @@ impl ZkbMcpServer {
     pub async fn create_tenant(&self, params: Parameters<CreateTenantParams>) -> String {
         let p = params.0;
         match self.open_registry().and_then(|r| {
-            r.create_tenant(&p.name, p.description.as_deref()).map_err(|e| e.to_string())
+            r.create_tenant(&p.name, p.description.as_deref())
+                .map_err(|e| e.to_string())
         }) {
             Ok(t) => serde_json::to_string_pretty(&t).unwrap_or_default(),
             Err(e) => format!("Error: {e}"),
@@ -230,7 +237,8 @@ impl ZkbMcpServer {
                     "note_type": n.meta.note_type.as_str(),
                     "tags": n.tags,
                     "warnings": warnings,
-                })).unwrap_or_default()
+                }))
+                .unwrap_or_default()
             }
             Err(e) => format!("Error: {e}"),
         }
@@ -274,18 +282,22 @@ impl ZkbMcpServer {
             Err(e) => return format!("Error: {e}"),
         };
         let service = NoteService::new(&vault);
-        match service.update(&p.note, UpdateNoteRequest {
-            title: p.title,
-            content: p.content,
-            add_tags: p.add_tags.unwrap_or_default(),
-            remove_tags: p.remove_tags.unwrap_or_default(),
-            ..Default::default()
-        }) {
+        match service.update(
+            &p.note,
+            UpdateNoteRequest {
+                title: p.title,
+                content: p.content,
+                add_tags: p.add_tags.unwrap_or_default(),
+                remove_tags: p.remove_tags.unwrap_or_default(),
+                ..Default::default()
+            },
+        ) {
             Ok(n) => serde_json::to_string_pretty(&serde_json::json!({
                 "id": n.meta.id.to_string(),
                 "slug": n.meta.slug.to_string(),
                 "updated": true,
-            })).unwrap_or_default(),
+            }))
+            .unwrap_or_default(),
             Err(e) => format!("Error: {e}"),
         }
     }
@@ -345,13 +357,16 @@ impl ZkbMcpServer {
                     "tags": r.tags,
                 })).collect::<Vec<_>>(),
                 "total": resp.total,
-            })).unwrap_or_default(),
+            }))
+            .unwrap_or_default(),
             Err(e) => format!("Error: {e}"),
         }
     }
 
     /// Multi-hop context retrieval
-    #[tool(description = "Retrieve context by searching notes then expanding via links (multi-hop)")]
+    #[tool(
+        description = "Retrieve context by searching notes then expanding via links (multi-hop)"
+    )]
     pub async fn retrieve_context(&self, params: Parameters<RetrieveParams>) -> String {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
@@ -366,7 +381,9 @@ impl ZkbMcpServer {
     }
 
     /// Health report
-    #[tool(description = "Knowledge base health report with quality score (0-100), orphans, stale notes")]
+    #[tool(
+        description = "Knowledge base health report with quality score (0-100), orphans, stale notes"
+    )]
     pub async fn health(&self, params: Parameters<TenantParam>) -> String {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
@@ -381,7 +398,9 @@ impl ZkbMcpServer {
     }
 
     /// Synthesis agenda
-    #[tool(description = "Generate a full synthesis agenda: gaps, transitive connections, stale notes, exploration opportunities")]
+    #[tool(
+        description = "Generate a full synthesis agenda: gaps, transitive connections, stale notes, exploration opportunities"
+    )]
     pub async fn synthesize_agenda(&self, params: Parameters<TenantParam>) -> String {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
@@ -396,7 +415,9 @@ impl ZkbMcpServer {
     }
 
     /// Find semantic gaps
-    #[tool(description = "Find notes sharing tags but not linked (potential connections to create)")]
+    #[tool(
+        description = "Find notes sharing tags but not linked (potential connections to create)"
+    )]
     pub async fn synthesize_gaps(&self, params: Parameters<SynthesizeGapsParams>) -> String {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
@@ -426,7 +447,9 @@ impl ZkbMcpServer {
     }
 
     /// Promote a note
-    #[tool(description = "Promote a note to a higher type (fleeting->permanent, fleeting->literature, literature->permanent)")]
+    #[tool(
+        description = "Promote a note to a higher type (fleeting->permanent, fleeting->literature, literature->permanent)"
+    )]
     pub async fn promote(&self, params: Parameters<PromoteParams>) -> String {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
@@ -446,7 +469,8 @@ impl ZkbMcpServer {
                     "from_type": result.from_type.as_str(),
                     "to_type": result.to_type.as_str(),
                     "warnings": warnings,
-                })).unwrap_or_default()
+                }))
+                .unwrap_or_default()
             }
             Err(e) => format!("Error: {e}"),
         }
@@ -483,7 +507,9 @@ impl ZkbMcpServer {
     }
 
     /// Reconcile vault after git operations
-    #[tool(description = "Reconcile the vault after git checkout/merge/pull. Strategies: report, import, overwrite")]
+    #[tool(
+        description = "Reconcile the vault after git checkout/merge/pull. Strategies: report, import, overwrite"
+    )]
     pub async fn git_reconcile(&self, params: Parameters<GitReconcileParams>) -> String {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
@@ -506,13 +532,16 @@ impl ZkbMcpServer {
                 "overwritten": report.overwritten,
                 "skipped_conflicts": report.skipped_conflicts,
                 "errors": report.errors,
-            })).unwrap_or_default(),
+            }))
+            .unwrap_or_default(),
             Err(e) => format!("Error: {e}"),
         }
     }
 
     /// Get git status for the vault
-    #[tool(description = "Show git status for the vault: branch, commit, clean/dirty, drift count, conflict count")]
+    #[tool(
+        description = "Show git status for the vault: branch, commit, clean/dirty, drift count, conflict count"
+    )]
     pub async fn git_status(&self, params: Parameters<GitStatusParams>) -> String {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
@@ -533,7 +562,8 @@ impl ZkbMcpServer {
             "clean": ctx.is_clean(),
             "drift_count": drift.len(),
             "conflict_count": conflicts.len(),
-        })).unwrap_or_default()
+        }))
+        .unwrap_or_default()
     }
 }
 
@@ -546,7 +576,8 @@ impl ServerHandler for ZkbMcpServer {
         info.instructions = Some(
             "Zettelkasten Knowledge Base. Use list_tenants() to see available knowledge bases, \
              then use tenant name in all other tools. Create notes with create_note(), \
-             search with search() or retrieve_context(), check quality with health().".into()
+             search with search() or retrieve_context(), check quality with health()."
+                .into(),
         );
         info
     }
@@ -554,12 +585,10 @@ impl ServerHandler for ZkbMcpServer {
 
 /// Start the MCP server on stdio
 pub async fn run_mcp_server(root: Option<PathBuf>) -> Result<(), Box<dyn std::error::Error>> {
-    let root = resolve_root(root.as_deref())
-        .map_err(|e| format!("Failed to resolve root: {e}"))?;
+    let root = resolve_root(root.as_deref()).map_err(|e| format!("Failed to resolve root: {e}"))?;
 
     // Ensure registry exists
-    let _ = TenantRegistry::open(&root)
-        .map_err(|e| format!("Failed to open registry: {e}"))?;
+    let _ = TenantRegistry::open(&root).map_err(|e| format!("Failed to open registry: {e}"))?;
 
     let server = ZkbMcpServer::new(root);
     let transport = rmcp::transport::io::stdio();

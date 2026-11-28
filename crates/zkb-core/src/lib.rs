@@ -18,12 +18,12 @@ pub mod storage;
 pub mod tag;
 
 pub use error::CoreError;
-pub use storage::{
-    LinkGraph, NoteQuery, NoteRepository, NoteSummary, SearchHit, SearchIndex, Storage,
-};
 pub use graph::{Direction, GraphEdge, GraphNode, NoteGraph};
 pub use link::{LinkType, WikiLink};
 pub use note::{ContentHash, Folgezettel, Note, NoteId, NoteMeta, NoteType, Slug};
 pub use quality::QualityWarning;
 pub use research::{PipelineStats, ResearchMeta, ResearchStatus, SourceMetadata, StatusChange};
+pub use storage::{
+    LinkGraph, NoteQuery, NoteRepository, NoteSummary, SearchHit, SearchIndex, Storage,
+};
 pub use tag::Tag;

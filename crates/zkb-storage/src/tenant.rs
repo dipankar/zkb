@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use chrono::Utc;
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{StorageError, StorageResult};
@@ -45,7 +45,9 @@ fn is_valid_tenant_name(name: &str) -> bool {
         return false;
     }
     // Middle chars can be alphanumeric or hyphens
-    chars.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '-')
+    chars
+        .iter()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '-')
 }
 
 const REGISTRY_SCHEMA: &str = r#"
@@ -94,11 +96,7 @@ impl TenantRegistry {
     }
 
     /// Create a new tenant with its vault
-    pub fn create_tenant(
-        &self,
-        name: &str,
-        description: Option<&str>,
-    ) -> StorageResult<Tenant> {
+    pub fn create_tenant(&self, name: &str, description: Option<&str>) -> StorageResult<Tenant> {
         // Validate name
         if !is_valid_tenant_name(name) {
             return Err(StorageError::InvalidTenantName(format!(
@@ -140,7 +138,7 @@ impl TenantRegistry {
     pub fn list_tenants(&self) -> StorageResult<Vec<Tenant>> {
         let mut stmt = self.db.prepare(
             "SELECT id, name, description, created_at, last_accessed, last_backup, backup_url
-             FROM tenants ORDER BY name"
+             FROM tenants ORDER BY name",
         )?;
 
         let rows = stmt.query_map([], |row| {
@@ -192,7 +190,8 @@ impl TenantRegistry {
         }
 
         // Remove from registry
-        self.db.execute("DELETE FROM tenants WHERE name = ?1", params![name])?;
+        self.db
+            .execute("DELETE FROM tenants WHERE name = ?1", params![name])?;
 
         // Optionally remove vault directory
         if force {
@@ -207,7 +206,8 @@ impl TenantRegistry {
 
     /// Open a tenant's vault
     pub fn open_vault(&self, name: &str) -> StorageResult<Vault> {
-        let _tenant = self.get_tenant(name)?
+        let _tenant = self
+            .get_tenant(name)?
             .ok_or_else(|| StorageError::TenantNotFound(name.to_string()))?;
 
         let vault_path = self.vault_path(name);

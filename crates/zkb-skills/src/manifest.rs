@@ -179,7 +179,9 @@ impl SkillManifest {
         let installed_checksum = self.compute_installed_checksum();
         let manifest_checksum = self.skill.as_ref().map(|s| s.checksum.clone());
 
-        let Some(installed) = &mut self.skill else { return };
+        let Some(installed) = &mut self.skill else {
+            return;
+        };
 
         if installed.checksum == embedded.checksum {
             installed.sync_state = SyncState::Synced;
@@ -215,10 +217,9 @@ impl SkillManifest {
                 for entry in entries.flatten() {
                     let path = entry.path();
                     if path.is_file() {
-                        if let (Some(name), Ok(content)) = (
-                            path.file_name().and_then(|n| n.to_str()),
-                            fs::read(&path),
-                        ) {
+                        if let (Some(name), Ok(content)) =
+                            (path.file_name().and_then(|n| n.to_str()), fs::read(&path))
+                        {
                             files.insert(format!("references/{}", name), content);
                         }
                     }

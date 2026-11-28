@@ -26,10 +26,12 @@ pub struct GraphNeighborsOutput {
     pub neighbors: Vec<GraphNode>,
 }
 
-pub fn graph_neighbors(vault: &zkb_storage::Vault, args: GraphNeighborsArgs) -> Result<GraphNeighborsOutput> {
+pub fn graph_neighbors(
+    vault: &zkb_storage::Vault,
+    args: GraphNeighborsArgs,
+) -> Result<GraphNeighborsOutput> {
     let dir = parse_direction(args.direction.as_deref());
-    let neighbors =
-        GraphService::new(vault).neighbors(&args.identifier, args.depth, dir)?;
+    let neighbors = GraphService::new(vault).neighbors(&args.identifier, args.depth, dir)?;
     Ok(GraphNeighborsOutput { neighbors })
 }
 

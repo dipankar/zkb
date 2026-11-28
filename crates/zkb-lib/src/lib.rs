@@ -49,12 +49,12 @@ pub use zkb_synthesis;
 pub use zkb_templates;
 pub use zkb_templates as templates;
 
-#[cfg(feature = "server")]
-pub use zkb_server;
-#[cfg(feature = "mcp")]
-pub use zkb_mcp;
 #[cfg(feature = "backup")]
 pub use zkb_backup;
+#[cfg(feature = "mcp")]
+pub use zkb_mcp;
+#[cfg(feature = "server")]
+pub use zkb_server;
 
 #[cfg(feature = "git")]
 pub use zkb_git;
@@ -94,8 +94,8 @@ pub mod runtime {
     #[cfg(feature = "backup")]
     pub mod backup {
         pub use zkb_backup::{
-            parse_s3_url, BackupEntry, BackupError, BackupResult, BackupResultInfo, BackupService,
-            S3Config,
+            BackupEntry, BackupError, BackupResult, BackupResultInfo, BackupService, S3Config,
+            parse_s3_url,
         };
     }
 }

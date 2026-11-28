@@ -137,7 +137,10 @@ impl std::str::FromStr for NoteType {
             "fleeting" => Ok(NoteType::Fleeting),
             "literature" => Ok(NoteType::Literature),
             "structure" => Ok(NoteType::Structure),
-            _ => Err(format!("Invalid note type: {}. Valid: permanent, fleeting, literature, structure", s)),
+            _ => Err(format!(
+                "Invalid note type: {}. Valid: permanent, fleeting, literature, structure",
+                s
+            )),
         }
     }
 }
@@ -323,7 +326,10 @@ mod tests {
             "multiple-spaces"
         );
         assert_eq!(Slug::from_title("CamelCase").0, "camelcase");
-        assert_eq!(Slug::from_title("with-dashes-already").0, "with-dashes-already");
+        assert_eq!(
+            Slug::from_title("with-dashes-already").0,
+            "with-dashes-already"
+        );
     }
 
     #[test]
@@ -342,10 +348,19 @@ mod tests {
 
     #[test]
     fn test_note_type_parsing() {
-        assert_eq!("permanent".parse::<NoteType>().unwrap(), NoteType::Permanent);
+        assert_eq!(
+            "permanent".parse::<NoteType>().unwrap(),
+            NoteType::Permanent
+        );
         assert_eq!("FLEETING".parse::<NoteType>().unwrap(), NoteType::Fleeting);
-        assert_eq!("Literature".parse::<NoteType>().unwrap(), NoteType::Literature);
-        assert_eq!("structure".parse::<NoteType>().unwrap(), NoteType::Structure);
+        assert_eq!(
+            "Literature".parse::<NoteType>().unwrap(),
+            NoteType::Literature
+        );
+        assert_eq!(
+            "structure".parse::<NoteType>().unwrap(),
+            NoteType::Structure
+        );
         assert!("hub".parse::<NoteType>().is_err());
         assert!("invalid".parse::<NoteType>().is_err());
     }

@@ -20,15 +20,17 @@ impl<'a> FolgezettelService<'a> {
     /// Assign next available root-level Folgezettel ID ("1", "2", "3", ...)
     pub fn assign_root(&self) -> NotesResult<String> {
         let conn = self.vault.db().conn();
-        let max: Option<String> = conn.query_row(
-            "SELECT folgezettel_id FROM notes
+        let max: Option<String> = conn
+            .query_row(
+                "SELECT folgezettel_id FROM notes
              WHERE folgezettel_id IS NOT NULL
                AND folgezettel_id GLOB '[0-9]*'
                AND length(folgezettel_id) = length(CAST(CAST(folgezettel_id AS INTEGER) AS TEXT))
              ORDER BY CAST(folgezettel_id AS INTEGER) DESC LIMIT 1",
-            [],
-            |row| row.get(0),
-        ).ok();
+                [],
+                |row| row.get(0),
+            )
+            .ok();
 
         let next = match max {
             Some(s) => {
@@ -54,15 +56,17 @@ impl<'a> FolgezettelService<'a> {
         if is_digit {
             // Next segment is a letter: find max letter child
             let pattern = format!("{}[a-z]", parent);
-            let max: Option<String> = conn.query_row(
-                "SELECT folgezettel_id FROM notes
+            let max: Option<String> = conn
+                .query_row(
+                    "SELECT folgezettel_id FROM notes
                  WHERE folgezettel_id IS NOT NULL
                    AND folgezettel_id GLOB ?1
                    AND length(folgezettel_id) = ?2
                  ORDER BY folgezettel_id DESC LIMIT 1",
-                rusqlite::params![pattern, parent.len() + 1],
-                |row| row.get(0),
-            ).ok();
+                    rusqlite::params![pattern, parent.len() + 1],
+                    |row| row.get(0),
+                )
+                .ok();
 
             let next_letter = match max {
                 Some(s) => {
@@ -87,7 +91,7 @@ impl<'a> FolgezettelService<'a> {
                     "SELECT folgezettel_id FROM notes
                      WHERE folgezettel_id IS NOT NULL
                        AND folgezettel_id GLOB ?1
-                       AND length(folgezettel_id) > ?2"
+                       AND length(folgezettel_id) > ?2",
                 )?;
                 stmt.query_map(rusqlite::params![pattern, parent.len()], |row| row.get(0))?
                     .filter_map(|r| r.ok())
@@ -121,7 +125,7 @@ impl<'a> FolgezettelService<'a> {
              FROM notes
              WHERE folgezettel_id IS NOT NULL
                AND folgezettel_id GLOB ?1
-             ORDER BY folgezettel_id ASC"
+             ORDER BY folgezettel_id ASC",
         )?;
 
         let rows = stmt.query_map(rusqlite::params![pattern], |row| {
@@ -173,11 +177,13 @@ mod tests {
 
         // Create a note with fz_id "1"
         let ns = NoteService::new(&vault);
-        let note = ns.create(CreateNoteRequest {
-            title: "First".to_string(),
-            content: "Content".to_string(),
-            ..Default::default()
-        }).unwrap();
+        let note = ns
+            .create(CreateNoteRequest {
+                title: "First".to_string(),
+                content: "Content".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
         fz.assign(&note.note.meta.id.to_string(), "1").unwrap();
 
         assert_eq!(fz.assign_root().unwrap(), "2");
@@ -190,22 +196,26 @@ mod tests {
         let ns = NoteService::new(&vault);
 
         // Create root note
-        let n1 = ns.create(CreateNoteRequest {
-            title: "Root".to_string(),
-            content: "Content".to_string(),
-            ..Default::default()
-        }).unwrap();
+        let n1 = ns
+            .create(CreateNoteRequest {
+                title: "Root".to_string(),
+                content: "Content".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
         fz.assign(&n1.note.meta.id.to_string(), "1").unwrap();
 
         // First child of "1" should be "1a"
         assert_eq!(fz.assign_child("1").unwrap(), "1a");
 
         // Create "1a"
-        let n2 = ns.create(CreateNoteRequest {
-            title: "Branch A".to_string(),
-            content: "Content".to_string(),
-            ..Default::default()
-        }).unwrap();
+        let n2 = ns
+            .create(CreateNoteRequest {
+                title: "Branch A".to_string(),
+                content: "Content".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
         fz.assign(&n2.note.meta.id.to_string(), "1a").unwrap();
 
         // Next child of "1" should be "1b"
@@ -219,11 +229,13 @@ mod tests {
         let ns = NoteService::new(&vault);
 
         for (title, fz_id) in [("Root", "1"), ("Branch", "1a"), ("Deeper", "1a1")] {
-            let n = ns.create(CreateNoteRequest {
-                title: title.to_string(),
-                content: "Content".to_string(),
-                ..Default::default()
-            }).unwrap();
+            let n = ns
+                .create(CreateNoteRequest {
+                    title: title.to_string(),
+                    content: "Content".to_string(),
+                    ..Default::default()
+                })
+                .unwrap();
             fz.assign(&n.note.meta.id.to_string(), fz_id).unwrap();
         }
 

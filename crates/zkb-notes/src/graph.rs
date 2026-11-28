@@ -20,11 +20,11 @@ impl<'a> GraphService<'a> {
         let mut graph = NoteGraph::new();
 
         // Add all notes as nodes
-        let notes = self
-            .vault
-            .db()
-            .notes()
-            .list(&Default::default(), Default::default(), 10000, 0)?;
+        let notes =
+            self.vault
+                .db()
+                .notes()
+                .list(&Default::default(), Default::default(), 10000, 0)?;
 
         for note in notes {
             let tags = self.vault.db().tags().get_for_note(&note.id)?;

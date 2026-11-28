@@ -53,11 +53,7 @@ pub fn run(vault: &Vault, action: SynthesizeCommands, output: &Output) -> Result
         }
 
         SynthesizeCommands::Walk { start, steps } => {
-            let walk = actions::synthesize_walk(
-                vault,
-                SynthesizeWalkArgs { start, steps },
-            )?
-            .walk;
+            let walk = actions::synthesize_walk(vault, SynthesizeWalkArgs { start, steps })?.walk;
             if output.is_json() {
                 output.data(&walk);
                 return Ok(());
@@ -70,7 +66,10 @@ pub fn run(vault: &Vault, action: SynthesizeCommands, output: &Output) -> Result
             for step in &walk {
                 let prefix = if step.was_random_restart { "~ " } else { "-> " };
                 let link = step.link_type.as_deref().unwrap_or("start");
-                println!("  {} [{}] {} ({})", prefix, link, step.note.title, step.note.slug);
+                println!(
+                    "  {} [{}] {} ({})",
+                    prefix, link, step.note.title, step.note.slug
+                );
             }
         }
 

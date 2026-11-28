@@ -49,8 +49,7 @@ pub struct BackupService {
 impl BackupService {
     /// Create a new backup service with S3 configuration
     pub fn new(config: &S3Config) -> BackupResult<Self> {
-        let mut builder = AmazonS3Builder::from_env()
-            .with_bucket_name(&config.bucket);
+        let mut builder = AmazonS3Builder::from_env().with_bucket_name(&config.bucket);
 
         if let Some(ref endpoint) = config.endpoint {
             builder = builder.with_endpoint(endpoint).with_allow_http(true);
@@ -248,7 +247,9 @@ mod tests {
             let src_conn = vault.db().conn();
             let mut dst_conn = rusqlite::Connection::open(&backup_path).unwrap();
             let backup = rusqlite::backup::Backup::new(src_conn, &mut dst_conn).unwrap();
-            backup.run_to_completion(100, std::time::Duration::from_millis(1), None).unwrap();
+            backup
+                .run_to_completion(100, std::time::Duration::from_millis(1), None)
+                .unwrap();
         }
 
         // Compress
@@ -272,10 +273,16 @@ mod tests {
 
         // Verify restored DB
         let conn = rusqlite::Connection::open(&restored_path).unwrap();
-        let count: i64 = conn.query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0)).unwrap();
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM notes", [], |row| row.get(0))
+            .unwrap();
         assert_eq!(count, 1);
 
-        let title: String = conn.query_row("SELECT title FROM notes WHERE id = 'test-1'", [], |row| row.get(0)).unwrap();
+        let title: String = conn
+            .query_row("SELECT title FROM notes WHERE id = 'test-1'", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
         assert_eq!(title, "Test");
     }
 }

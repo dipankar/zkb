@@ -27,9 +27,8 @@ pub fn run(vault: &Vault, action: AttachCommands, output: &Output) -> Result<()>
                 .file_name()
                 .map(|s| s.to_string_lossy().to_string())
                 .unwrap_or_else(|| "unnamed".to_string());
-            let mime = mime_type.or_else(|| {
-                mime_guess::from_path(&file).first().map(|m| m.to_string())
-            });
+            let mime =
+                mime_type.or_else(|| mime_guess::from_path(&file).first().map(|m| m.to_string()));
 
             let result = actions::attach_upload(
                 vault,
@@ -90,10 +89,7 @@ pub fn run(vault: &Vault, action: AttachCommands, output: &Output) -> Result<()>
             } else {
                 println!("Attachments ({}):\n", attachments.len());
                 for att in &attachments {
-                    println!(
-                        "  {} - {} ({} bytes)",
-                        att.id, att.filename, att.size_bytes
-                    );
+                    println!("  {} - {} ({} bytes)", att.id, att.filename, att.size_bytes);
                     if let Some(note_id) = &att.note_id {
                         println!("    Linked to: {}", note_id);
                     }

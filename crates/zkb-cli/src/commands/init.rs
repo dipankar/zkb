@@ -18,10 +18,7 @@ pub fn run(path: &Path, output: &Output) -> Result<()> {
                     "path": path.display().to_string()
                 }));
             } else {
-                output.success(&format!(
-                    "Initialized knowledge base at {}",
-                    path.display()
-                ));
+                output.success(&format!("Initialized knowledge base at {}", path.display()));
             }
             Ok(())
         }

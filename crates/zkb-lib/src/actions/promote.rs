@@ -31,8 +31,7 @@ pub fn promote(vault: &zkb_storage::Vault, args: PromoteArgs) -> Result<PromoteO
             args.to
         )))
     })?;
-    let result = PromoteService::new(vault)
-        .promote(&args.identifier, to_type, args.context)?;
+    let result = PromoteService::new(vault).promote(&args.identifier, to_type, args.context)?;
     Ok(PromoteOutput {
         note_id: result.note_id,
         from_type: result.from_type.to_string(),

@@ -136,16 +136,22 @@ mod tests {
         let (vault, _dir) = setup();
         let note_service = NoteService::new(&vault);
 
-        note_service.create(CreateNoteRequest {
-            title: "Quick Idea".to_string(),
-            content: "Something interesting [[other-note]]".to_string(),
-            note_type: NoteType::Fleeting,
-            ..Default::default()
-        }).unwrap();
+        note_service
+            .create(CreateNoteRequest {
+                title: "Quick Idea".to_string(),
+                content: "Something interesting [[other-note]]".to_string(),
+                note_type: NoteType::Fleeting,
+                ..Default::default()
+            })
+            .unwrap();
 
         let promote_service = PromoteService::new(&vault);
         let result = promote_service
-            .promote("quick-idea", NoteType::Permanent, Some("Refined".to_string()))
+            .promote(
+                "quick-idea",
+                NoteType::Permanent,
+                Some("Refined".to_string()),
+            )
             .unwrap();
 
         assert_eq!(result.from_type, NoteType::Fleeting);
@@ -161,12 +167,14 @@ mod tests {
         let (vault, _dir) = setup();
         let note_service = NoteService::new(&vault);
 
-        note_service.create(CreateNoteRequest {
-            title: "Already Permanent".to_string(),
-            content: "Content".to_string(),
-            note_type: NoteType::Permanent,
-            ..Default::default()
-        }).unwrap();
+        note_service
+            .create(CreateNoteRequest {
+                title: "Already Permanent".to_string(),
+                content: "Content".to_string(),
+                note_type: NoteType::Permanent,
+                ..Default::default()
+            })
+            .unwrap();
 
         let promote_service = PromoteService::new(&vault);
         let result = promote_service.promote("already-permanent", NoteType::Fleeting, None);
@@ -178,12 +186,14 @@ mod tests {
         let (vault, _dir) = setup();
         let note_service = NoteService::new(&vault);
 
-        note_service.create(CreateNoteRequest {
-            title: "Throwaway".to_string(),
-            content: "Not useful".to_string(),
-            note_type: NoteType::Fleeting,
-            ..Default::default()
-        }).unwrap();
+        note_service
+            .create(CreateNoteRequest {
+                title: "Throwaway".to_string(),
+                content: "Not useful".to_string(),
+                note_type: NoteType::Fleeting,
+                ..Default::default()
+            })
+            .unwrap();
 
         let promote_service = PromoteService::new(&vault);
         assert!(promote_service.discard("throwaway").unwrap());

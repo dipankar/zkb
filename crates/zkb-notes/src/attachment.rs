@@ -4,10 +4,7 @@ use chrono::Utc;
 use uuid::Uuid;
 
 use zkb_core::ContentHash;
-use zkb_storage::{
-    db::AttachmentRecord,
-    Vault,
-};
+use zkb_storage::{Vault, db::AttachmentRecord};
 
 use crate::error::{NotesError, NotesResult};
 
@@ -62,7 +59,12 @@ impl<'a> AttachmentService<'a> {
         let content_hash = ContentHash::compute(data);
 
         // Check for dedup: if hash already exists, reuse existing entry
-        if let Some(existing) = self.vault.db().attachments().get_by_hash(content_hash.as_str())? {
+        if let Some(existing) = self
+            .vault
+            .db()
+            .attachments()
+            .get_by_hash(content_hash.as_str())?
+        {
             // Same content already stored, just create a new record pointing to same offset
             let id = Uuid::new_v4().to_string();
             let now = Utc::now();
@@ -114,8 +116,9 @@ impl<'a> AttachmentService<'a> {
             .get_by_id(id)?
             .ok_or_else(|| NotesError::NotFound(format!("Attachment not found: {}", id)))?;
 
-        let offset = record.pack_offset
-            .ok_or_else(|| NotesError::NotFound("Attachment has no pack offset (legacy data)".to_string()))?;
+        let offset = record.pack_offset.ok_or_else(|| {
+            NotesError::NotFound("Attachment has no pack offset (legacy data)".to_string())
+        })?;
 
         let pack = self.pack_file()?;
         let data = pack.read_at(offset as u64, record.size_bytes as u64)?;
@@ -125,7 +128,8 @@ impl<'a> AttachmentService<'a> {
 
     /// Compact the pack file, removing unreferenced data and updating offsets.
     pub fn compact(&self) -> NotesResult<(u64, u64)> {
-        let hashes: std::collections::HashSet<String> = self.vault
+        let hashes: std::collections::HashSet<String> = self
+            .vault
             .db()
             .attachments()
             .all_content_hashes()?

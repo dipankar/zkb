@@ -36,10 +36,7 @@ pub fn daily(vault: &zkb_storage::Vault, args: DailyArgs) -> Result<DailyOutput>
             })
         })
         .transpose()?;
-    let daily = DailyService::new(vault).get_or_create(
-        date,
-        args.template.as_deref(),
-        args.create,
-    )?;
+    let daily =
+        DailyService::new(vault).get_or_create(date, args.template.as_deref(), args.create)?;
     Ok(DailyOutput { daily })
 }

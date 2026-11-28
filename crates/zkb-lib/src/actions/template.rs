@@ -82,7 +82,10 @@ pub struct TemplateApplyOutput {
 }
 
 /// Render a template and create a note in one shot. The agent's go-to entry point.
-pub fn template_apply(vault: &zkb_storage::Vault, args: TemplateApplyArgs) -> Result<TemplateApplyOutput> {
+pub fn template_apply(
+    vault: &zkb_storage::Vault,
+    args: TemplateApplyArgs,
+) -> Result<TemplateApplyOutput> {
     let svc = TemplateService::new(vault);
 
     // 1. Try user template; fall back to built-in.
@@ -90,11 +93,10 @@ pub fn template_apply(vault: &zkb_storage::Vault, args: TemplateApplyArgs) -> Re
         let content = svc.apply(&args.template, &args.title, &args.vars)?;
         (content, "user".to_string(), None::<String>)
     } else {
-        let tpl = zkb_templates::load_builtin(&args.template).map_err(|_| {
-            Error::TemplateNotFound {
+        let tpl =
+            zkb_templates::load_builtin(&args.template).map_err(|_| Error::TemplateNotFound {
                 name: args.template.clone(),
-            }
-        })?;
+            })?;
         let mut vars = zkb_templates::TemplateVars::new(args.title.clone());
         for (k, v) in &args.vars {
             vars = vars.with(k, v);

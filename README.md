@@ -1,6 +1,6 @@
 # zkb - Zettelkasten Knowledge Base
 
-![Rust](https://img.shields.io/badge/rust-1.85+-orange.svg)
+![Rust](https://img.shields.io/badge/rust-1.88+-orange.svg)
 ![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)
 
 A strict Zettelkasten CLI built in Rust, designed for AI agents. Multi-tenant, MCP-native, with graph analytics, quality scoring, and S3 backup.
@@ -364,7 +364,7 @@ Eight defaults ship in `zkb-templates`: `permanent`, `literature`, `fleeting`, `
 ## Building
 
 ```bash
-# Requirements: Rust 1.85+
+# Requirements: Rust 1.88+
 cargo build --release
 
 # Run tests (150+ tests)

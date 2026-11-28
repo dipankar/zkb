@@ -48,7 +48,8 @@ pub fn run(registry: &TenantRegistry, action: TenantCommands, output: &Output) -
         }
 
         TenantCommands::Info { name } => {
-            let tenant = registry.get_tenant(&name)?
+            let tenant = registry
+                .get_tenant(&name)?
                 .ok_or_else(|| anyhow::anyhow!("Tenant not found: {}", name))?;
 
             if output.is_json() {
@@ -79,7 +80,10 @@ pub fn run(registry: &TenantRegistry, action: TenantCommands, output: &Output) -
             if force {
                 output.success(&format!("Deleted tenant '{}' and all data", name));
             } else {
-                output.success(&format!("Removed tenant '{}' from registry (data preserved)", name));
+                output.success(&format!(
+                    "Removed tenant '{}' from registry (data preserved)",
+                    name
+                ));
             }
         }
     }

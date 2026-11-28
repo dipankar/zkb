@@ -94,8 +94,7 @@ impl<'a> GitVaultGuard<'a> {
     /// Compares `MirrorState` checksums against on-disk BLAKE3 hashes, then
     /// filters to only those files that also appear in the git working-tree
     /// status.
-    pub fn detect_git_drift(&self,
-    ) -> GitResult<Vec<GitDriftInfo>> {
+    pub fn detect_git_drift(&self) -> GitResult<Vec<GitDriftInfo>> {
         let mirror = match self.vault.mirror() {
             Some(m) => m,
             None => return Ok(Vec::new()),
@@ -110,7 +109,10 @@ impl<'a> GitVaultGuard<'a> {
         let changed_paths: HashSet<PathBuf> = changes
             .iter()
             .filter_map(|c| match c {
-                GitChange::Modified(p) | GitChange::Added(p) | GitChange::Deleted(p) | GitChange::Conflicted(p) => Some(p.clone()),
+                GitChange::Modified(p)
+                | GitChange::Added(p)
+                | GitChange::Deleted(p)
+                | GitChange::Conflicted(p) => Some(p.clone()),
                 GitChange::Renamed { to, .. } => Some(to.clone()),
             })
             .collect();
@@ -120,7 +122,9 @@ impl<'a> GitVaultGuard<'a> {
 
         for slug in drifted_slugs {
             let mirror_path = notes_dir.join(format!("{}.md", slug));
-            let relative = mirror_path.strip_prefix(self.vault.root()).unwrap_or(&mirror_path);
+            let relative = mirror_path
+                .strip_prefix(self.vault.root())
+                .unwrap_or(&mirror_path);
 
             if changed_paths.contains(relative) {
                 let has_conflict_markers = if mirror_path.exists() {
@@ -144,8 +148,7 @@ impl<'a> GitVaultGuard<'a> {
     }
 
     /// Check all mirror files for git conflict markers.
-    pub fn check_conflicts(&self,
-    ) -> GitResult<Vec<GitDriftInfo>> {
+    pub fn check_conflicts(&self) -> GitResult<Vec<GitDriftInfo>> {
         let notes_dir = self.vault.root().join("notes");
         if !notes_dir.exists() {
             return Ok(Vec::new());
@@ -160,7 +163,11 @@ impl<'a> GitVaultGuard<'a> {
             }
             let content = std::fs::read_to_string(&path)?;
             if has_conflict_markers(&content) {
-                let slug = path.file_stem().unwrap_or_default().to_string_lossy().to_string();
+                let slug = path
+                    .file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
                 conflicts.push(GitDriftInfo {
                     slug,
                     path,
@@ -183,10 +190,7 @@ impl<'a> GitVaultGuard<'a> {
     ///
     /// If conflict markers are found and strategy is `Import`, the operation
     /// fails fast with `GitError::ConflictsAborted`.
-    pub fn reconcile(
-        &self,
-        strategy: GitReconcileStrategy,
-    ) -> GitResult<GitReconcileReport> {
+    pub fn reconcile(&self, strategy: GitReconcileStrategy) -> GitResult<GitReconcileReport> {
         let mirror = match self.vault.mirror() {
             Some(m) => m,
             None => {
@@ -263,13 +267,17 @@ impl<'a> GitVaultGuard<'a> {
                             // New file added via git — we need title from frontmatter
                             match mirror.read_file(&info.slug) {
                                 Ok(Some((yaml_raw, body))) => {
-                                    let yaml: zkb_storage::MirrorFrontmatter = match serde_yaml::from_str(&yaml_raw) {
-                                        Ok(fm) => fm,
-                                        Err(e) => {
-                                            report.errors.push((info.slug.clone(), format!("Bad frontmatter: {e}")));
-                                            continue;
-                                        }
-                                    };
+                                    let yaml: zkb_storage::MirrorFrontmatter =
+                                        match serde_yaml::from_str(&yaml_raw) {
+                                            Ok(fm) => fm,
+                                            Err(e) => {
+                                                report.errors.push((
+                                                    info.slug.clone(),
+                                                    format!("Bad frontmatter: {e}"),
+                                                ));
+                                                continue;
+                                            }
+                                        };
                                     let title = yaml.title.clone();
                                     let note_type = yaml.note_type.parse().unwrap_or_default();
                                     let req = zkb_notes::crud::CreateNoteRequest {
@@ -284,7 +292,9 @@ impl<'a> GitVaultGuard<'a> {
                                     };
                                     match svc.create(req) {
                                         Ok(_) => report.imported.push(info.slug.clone()),
-                                        Err(e) => report.errors.push((info.slug.clone(), e.to_string())),
+                                        Err(e) => {
+                                            report.errors.push((info.slug.clone(), e.to_string()))
+                                        }
                                     }
                                 }
                                 _ => {
@@ -314,7 +324,9 @@ impl<'a> GitVaultGuard<'a> {
                             }
                         }
                         Ok(None) => {
-                            report.errors.push((info.slug.clone(), "note absent in SQLite".to_string()));
+                            report
+                                .errors
+                                .push((info.slug.clone(), "note absent in SQLite".to_string()));
                         }
                         Err(e) => {
                             report.errors.push((info.slug.clone(), e.to_string()));

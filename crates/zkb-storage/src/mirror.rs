@@ -104,9 +104,8 @@ impl Mirror {
     }
 
     fn render(frontmatter: &MirrorFrontmatter, body: &str) -> StorageResult<String> {
-        let yaml = serde_yaml::to_string(frontmatter).map_err(|e| {
-            StorageError::Io(std::io::Error::new(std::io::ErrorKind::Other, e))
-        })?;
+        let yaml = serde_yaml::to_string(frontmatter)
+            .map_err(|e| StorageError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))?;
         let mut out = String::with_capacity(yaml.len() + body.len() + 16);
         out.push_str("---\n");
         out.push_str(&yaml);
@@ -219,7 +218,9 @@ impl Mirror {
 /// Split a mirror-file string into `(frontmatter_yaml, body)`. If no
 /// frontmatter delimiter is present, returns `("", entire content)`.
 fn split_frontmatter(raw: &str) -> (String, String) {
-    let trimmed = raw.strip_prefix("---\n").or_else(|| raw.strip_prefix("---\r\n"));
+    let trimmed = raw
+        .strip_prefix("---\n")
+        .or_else(|| raw.strip_prefix("---\r\n"));
     if let Some(rest) = trimmed {
         if let Some(end) = rest.find("\n---") {
             let yaml = rest[..end].to_string();
@@ -283,7 +284,8 @@ mod tests {
     fn writes_and_reads_back() {
         let dir = TempDir::new().unwrap();
         let m = Mirror::new(dir.path());
-        m.write_note(&fm("hello"), "world", DriftAction::Overwrite).unwrap();
+        m.write_note(&fm("hello"), "world", DriftAction::Overwrite)
+            .unwrap();
 
         let written = std::fs::read_to_string(dir.path().join("notes/hello.md")).unwrap();
         assert!(written.starts_with("---\n"));
@@ -296,7 +298,8 @@ mod tests {
     fn detects_drift_after_hand_edit() {
         let dir = TempDir::new().unwrap();
         let m = Mirror::new(dir.path());
-        m.write_note(&fm("a"), "v1", DriftAction::Overwrite).unwrap();
+        m.write_note(&fm("a"), "v1", DriftAction::Overwrite)
+            .unwrap();
 
         // Hand-edit
         std::fs::write(dir.path().join("notes/a.md"), b"hand-edited\n").unwrap();
@@ -308,10 +311,13 @@ mod tests {
     fn write_with_abort_after_drift_errors() {
         let dir = TempDir::new().unwrap();
         let m = Mirror::new(dir.path());
-        m.write_note(&fm("a"), "v1", DriftAction::Overwrite).unwrap();
+        m.write_note(&fm("a"), "v1", DriftAction::Overwrite)
+            .unwrap();
         std::fs::write(dir.path().join("notes/a.md"), b"hand-edited\n").unwrap();
 
-        let err = m.write_note(&fm("a"), "v2", DriftAction::Abort).unwrap_err();
+        let err = m
+            .write_note(&fm("a"), "v2", DriftAction::Abort)
+            .unwrap_err();
         assert!(matches!(err, StorageError::MirrorDrift { .. }));
     }
 
@@ -319,7 +325,8 @@ mod tests {
     fn delete_removes_file_and_state() {
         let dir = TempDir::new().unwrap();
         let m = Mirror::new(dir.path());
-        m.write_note(&fm("a"), "v1", DriftAction::Overwrite).unwrap();
+        m.write_note(&fm("a"), "v1", DriftAction::Overwrite)
+            .unwrap();
         m.delete_note("a").unwrap();
         assert!(!dir.path().join("notes/a.md").exists());
         assert!(m.detect_drift().unwrap().is_empty());

@@ -205,10 +205,22 @@ mod tests {
 
     #[test]
     fn test_research_status_parsing() {
-        assert_eq!(ResearchStatus::from_str("unread").unwrap(), ResearchStatus::Unread);
-        assert_eq!(ResearchStatus::from_str("READING").unwrap(), ResearchStatus::Reading);
-        assert_eq!(ResearchStatus::from_str("Processed").unwrap(), ResearchStatus::Processed);
-        assert_eq!(ResearchStatus::from_str("verified").unwrap(), ResearchStatus::Verified);
+        assert_eq!(
+            ResearchStatus::from_str("unread").unwrap(),
+            ResearchStatus::Unread
+        );
+        assert_eq!(
+            ResearchStatus::from_str("READING").unwrap(),
+            ResearchStatus::Reading
+        );
+        assert_eq!(
+            ResearchStatus::from_str("Processed").unwrap(),
+            ResearchStatus::Processed
+        );
+        assert_eq!(
+            ResearchStatus::from_str("verified").unwrap(),
+            ResearchStatus::Verified
+        );
         assert!(ResearchStatus::from_str("invalid").is_err());
     }
 

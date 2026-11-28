@@ -1,7 +1,7 @@
 //! Research workflow operations
 
 use zkb_core::research::{ResearchMeta, ResearchStatus, SourceMetadata};
-use zkb_storage::{db::NoteFilter, Vault};
+use zkb_storage::{Vault, db::NoteFilter};
 
 use crate::{
     crud::{NoteService, NoteSummary},
@@ -49,7 +49,11 @@ impl<'a> ResearchService<'a> {
     }
 
     /// Set research status for a note
-    pub fn set_status(&self, identifier: &str, status: ResearchStatus) -> NotesResult<ResearchMeta> {
+    pub fn set_status(
+        &self,
+        identifier: &str,
+        status: ResearchStatus,
+    ) -> NotesResult<ResearchMeta> {
         let note_service = NoteService::new(self.vault);
         let note = note_service
             .get(identifier)?
@@ -111,12 +115,8 @@ impl<'a> ResearchService<'a> {
             ..Default::default()
         };
 
-        let response = note_service.list(
-            filter,
-            zkb_storage::db::SortOrder::UpdatedDesc,
-            1000,
-            0,
-        )?;
+        let response =
+            note_service.list(filter, zkb_storage::db::SortOrder::UpdatedDesc, 1000, 0)?;
 
         // Filter by research status
         let mut result = Vec::new();
@@ -143,12 +143,8 @@ impl<'a> ResearchService<'a> {
             ..Default::default()
         };
 
-        let response = note_service.list(
-            filter,
-            zkb_storage::db::SortOrder::UpdatedDesc,
-            1000,
-            0,
-        )?;
+        let response =
+            note_service.list(filter, zkb_storage::db::SortOrder::UpdatedDesc, 1000, 0)?;
 
         let mut result = Vec::new();
         for note_summary in response.notes {
@@ -172,12 +168,8 @@ impl<'a> ResearchService<'a> {
             ..Default::default()
         };
 
-        let response = note_service.list(
-            filter,
-            zkb_storage::db::SortOrder::UpdatedDesc,
-            10000,
-            0,
-        )?;
+        let response =
+            note_service.list(filter, zkb_storage::db::SortOrder::UpdatedDesc, 10000, 0)?;
 
         let mut stats = PipelineStats {
             unread: 0,
@@ -294,8 +286,10 @@ impl<'a> ResearchService<'a> {
 
         // Update the note record
         let updated_record = zkb_storage::db::NoteRecord {
-            metadata: Some(serde_json::to_string(&metadata)
-                .map_err(|e| NotesError::Serialization(e.to_string()))?),
+            metadata: Some(
+                serde_json::to_string(&metadata)
+                    .map_err(|e| NotesError::Serialization(e.to_string()))?,
+            ),
             ..record
         };
 
@@ -359,7 +353,9 @@ mod tests {
         let research_service = ResearchService::new(&vault);
 
         // Initially no research metadata
-        let meta = research_service.get_research_meta(&note.meta.slug.to_string()).unwrap();
+        let meta = research_service
+            .get_research_meta(&note.meta.slug.to_string())
+            .unwrap();
         assert!(meta.is_none());
 
         // Set status to reading
@@ -440,7 +436,10 @@ mod tests {
             .set_source_metadata(&note.meta.slug.to_string(), source)
             .unwrap();
 
-        assert_eq!(meta.source.url, Some("https://example.com/paper".to_string()));
+        assert_eq!(
+            meta.source.url,
+            Some("https://example.com/paper".to_string())
+        );
         assert_eq!(meta.source.authors, vec!["Alice", "Bob"]);
         assert_eq!(meta.source.confidence, Some(4));
     }

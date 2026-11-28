@@ -40,9 +40,11 @@ pub struct SynthesizeGapsOutput {
     pub suggestions: Vec<Suggestion>,
 }
 
-pub fn synthesize_gaps(vault: &zkb_storage::Vault, args: SynthesizeGapsArgs) -> Result<SynthesizeGapsOutput> {
-    let suggestions =
-        SynthesisService::new(vault).find_semantic_gaps(args.min_shared_tags)?;
+pub fn synthesize_gaps(
+    vault: &zkb_storage::Vault,
+    args: SynthesizeGapsArgs,
+) -> Result<SynthesizeGapsOutput> {
+    let suggestions = SynthesisService::new(vault).find_semantic_gaps(args.min_shared_tags)?;
     Ok(SynthesizeGapsOutput { suggestions })
 }
 
@@ -72,7 +74,10 @@ pub struct SynthesizeWalkOutput {
     pub walk: Vec<WalkStep>,
 }
 
-pub fn synthesize_walk(vault: &zkb_storage::Vault, args: SynthesizeWalkArgs) -> Result<SynthesizeWalkOutput> {
+pub fn synthesize_walk(
+    vault: &zkb_storage::Vault,
+    args: SynthesizeWalkArgs,
+) -> Result<SynthesizeWalkOutput> {
     let walk = SynthesisService::new(vault).random_walk(args.start.as_deref(), args.steps)?;
     Ok(SynthesizeWalkOutput { walk })
 }
@@ -124,7 +129,6 @@ pub struct RetrieveOutput {
 }
 
 pub fn retrieve(vault: &zkb_storage::Vault, args: RetrieveArgs) -> Result<RetrieveOutput> {
-    let result =
-        SynthesisService::new(vault).retrieve_context(&args.query, args.max_notes)?;
+    let result = SynthesisService::new(vault).retrieve_context(&args.query, args.max_notes)?;
     Ok(RetrieveOutput { result })
 }

@@ -21,7 +21,10 @@ pub struct AttachUploadOutput {
     pub attachment: AttachmentSummary,
 }
 
-pub fn attach_upload(vault: &zkb_storage::Vault, args: AttachUploadArgs) -> Result<AttachUploadOutput> {
+pub fn attach_upload(
+    vault: &zkb_storage::Vault,
+    args: AttachUploadArgs,
+) -> Result<AttachUploadOutput> {
     let attachment = AttachmentService::new(vault).upload(
         &args.filename,
         &args.data,
@@ -42,7 +45,10 @@ pub struct AttachDownloadOutput {
     pub data: Vec<u8>,
 }
 
-pub fn attach_download(vault: &zkb_storage::Vault, args: AttachDownloadArgs) -> Result<AttachDownloadOutput> {
+pub fn attach_download(
+    vault: &zkb_storage::Vault,
+    args: AttachDownloadArgs,
+) -> Result<AttachDownloadOutput> {
     let (attachment, data) = AttachmentService::new(vault).download(&args.id)?;
     Ok(AttachDownloadOutput { attachment, data })
 }
@@ -84,7 +90,10 @@ pub struct AttachDeleteOutput {
     pub deleted: bool,
 }
 
-pub fn attach_delete(vault: &zkb_storage::Vault, args: AttachDeleteArgs) -> Result<AttachDeleteOutput> {
+pub fn attach_delete(
+    vault: &zkb_storage::Vault,
+    args: AttachDeleteArgs,
+) -> Result<AttachDeleteOutput> {
     let deleted = AttachmentService::new(vault).delete(&args.id)?;
     Ok(AttachDeleteOutput { deleted })
 }

@@ -106,9 +106,7 @@ pub struct RenderedTemplate {
     pub body: String,
 }
 
-const BUILTIN_VAR_NAMES: &[&str] = &[
-    "title", "date", "datetime", "time", "year", "month", "day",
-];
+const BUILTIN_VAR_NAMES: &[&str] = &["title", "date", "datetime", "time", "year", "month", "day"];
 
 /// All built-in templates, in stable name order.
 pub fn builtin_templates() -> Vec<Template> {
@@ -153,7 +151,9 @@ pub fn parse_user_template(name: &str, raw: &str) -> Result<Template> {
 }
 
 fn split_frontmatter(name: &str, raw: &str) -> Result<(TemplateMeta, String)> {
-    let rest = raw.strip_prefix("---\n").or_else(|| raw.strip_prefix("---\r\n"));
+    let rest = raw
+        .strip_prefix("---\n")
+        .or_else(|| raw.strip_prefix("---\r\n"));
     if let Some(rest) = rest {
         if let Some(end) = rest.find("\n---") {
             let yaml = &rest[..end];
@@ -162,11 +162,10 @@ fn split_frontmatter(name: &str, raw: &str) -> Result<(TemplateMeta, String)> {
                 .trim_start_matches('\n')
                 .trim_start_matches("\r\n")
                 .to_string();
-            let meta: TemplateMeta = serde_yaml::from_str(yaml).map_err(|_| {
-                Error::BadFrontmatter {
+            let meta: TemplateMeta =
+                serde_yaml::from_str(yaml).map_err(|_| Error::BadFrontmatter {
                     name: name.to_string(),
-                }
-            })?;
+                })?;
             return Ok((meta, body));
         }
     }
@@ -270,10 +269,7 @@ mod tests {
             "---\nname: demo\ndescription: d\n---\n# {{title}}\nby {{author}}\n",
         )
         .unwrap();
-        let out = render(
-            &tpl,
-            &TemplateVars::new("Hello").with("author", "Alice"),
-        );
+        let out = render(&tpl, &TemplateVars::new("Hello").with("author", "Alice"));
         assert!(out.body.contains("# Hello"));
         assert!(out.body.contains("by Alice"));
     }

@@ -2,7 +2,7 @@
 
 use std::net::SocketAddr;
 
-use axum::{extract::DefaultBodyLimit, Router};
+use axum::{Router, extract::DefaultBodyLimit};
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 
@@ -63,7 +63,10 @@ pub async fn run_server(
     }
 
     let addr: SocketAddr = format!("{}:{}", bind, port).parse().map_err(|e| {
-        std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("Invalid address: {}", e))
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("Invalid address: {}", e),
+        )
     })?;
 
     tracing::info!("Starting server on {}", addr);

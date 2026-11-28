@@ -59,7 +59,12 @@ pub fn run(vault: &Vault, action: NoteCommands, output: &Output) -> Result<()> {
         }
 
         NoteCommands::Show { note, meta } => {
-            match actions::note_get(vault, NoteGetArgs { identifier: note.clone() }) {
+            match actions::note_get(
+                vault,
+                NoteGetArgs {
+                    identifier: note.clone(),
+                },
+            ) {
                 Ok(n) => {
                     if output.is_json() {
                         output.data(&n);
@@ -83,7 +88,12 @@ pub fn run(vault: &Vault, action: NoteCommands, output: &Output) -> Result<()> {
         }
 
         NoteCommands::Edit { note } => {
-            let n = match actions::note_get(vault, NoteGetArgs { identifier: note.clone() }) {
+            let n = match actions::note_get(
+                vault,
+                NoteGetArgs {
+                    identifier: note.clone(),
+                },
+            ) {
                 Ok(n) => n,
                 Err(_) => {
                     output.error(&format!("Note not found: {}", note));
@@ -132,7 +142,12 @@ pub fn run(vault: &Vault, action: NoteCommands, output: &Output) -> Result<()> {
                 }
             }
 
-            let result = actions::note_delete(vault, NoteDeleteArgs { identifier: note.clone() })?;
+            let result = actions::note_delete(
+                vault,
+                NoteDeleteArgs {
+                    identifier: note.clone(),
+                },
+            )?;
             if result.deleted {
                 output.success(&format!("Deleted note: {}", note));
             } else {

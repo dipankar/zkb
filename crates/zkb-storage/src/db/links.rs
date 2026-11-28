@@ -1,6 +1,6 @@
 //! Link database operations
 
-use rusqlite::{params, Connection, Row};
+use rusqlite::{Connection, Row, params};
 use serde::{Deserialize, Serialize};
 
 use crate::error::StorageResult;
@@ -273,41 +273,45 @@ mod tests {
 
         // Insert some test notes
         let notes = db.notes();
-        notes.insert(&NoteRecord {
-            id: "note-1".to_string(),
-            title: "Note 1".to_string(),
-            slug: "note-1".to_string(),
-            content: "Test content".to_string(),
-            content_hash: "hash1".to_string(),
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-            updated_at: "2024-01-01T00:00:00Z".to_string(),
-            note_type: "permanent".to_string(),
-            source_path: None,
-            metadata: None,
-            folgezettel_id: None,
-            source_url: None,
-            source_authors: None,
-            promoted_from: None,
-            promoted_at: None,
-        }).unwrap();
+        notes
+            .insert(&NoteRecord {
+                id: "note-1".to_string(),
+                title: "Note 1".to_string(),
+                slug: "note-1".to_string(),
+                content: "Test content".to_string(),
+                content_hash: "hash1".to_string(),
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+                updated_at: "2024-01-01T00:00:00Z".to_string(),
+                note_type: "permanent".to_string(),
+                source_path: None,
+                metadata: None,
+                folgezettel_id: None,
+                source_url: None,
+                source_authors: None,
+                promoted_from: None,
+                promoted_at: None,
+            })
+            .unwrap();
 
-        notes.insert(&NoteRecord {
-            id: "note-2".to_string(),
-            title: "Note 2".to_string(),
-            slug: "note-2".to_string(),
-            content: "Test content".to_string(),
-            content_hash: "hash2".to_string(),
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-            updated_at: "2024-01-01T00:00:00Z".to_string(),
-            note_type: "permanent".to_string(),
-            source_path: None,
-            metadata: None,
-            folgezettel_id: None,
-            source_url: None,
-            source_authors: None,
-            promoted_from: None,
-            promoted_at: None,
-        }).unwrap();
+        notes
+            .insert(&NoteRecord {
+                id: "note-2".to_string(),
+                title: "Note 2".to_string(),
+                slug: "note-2".to_string(),
+                content: "Test content".to_string(),
+                content_hash: "hash2".to_string(),
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+                updated_at: "2024-01-01T00:00:00Z".to_string(),
+                note_type: "permanent".to_string(),
+                source_path: None,
+                metadata: None,
+                folgezettel_id: None,
+                source_url: None,
+                source_authors: None,
+                promoted_from: None,
+                promoted_at: None,
+            })
+            .unwrap();
 
         db
     }
@@ -367,30 +371,34 @@ mod tests {
         let links = db.links();
 
         // Insert a wiki link
-        links.insert(&LinkRecord {
-            id: None,
-            source_note_id: "note-1".to_string(),
-            target_slug: "note-2".to_string(),
-            target_note_id: Some("note-2".to_string()),
-            link_text: None,
-            context: None,
-            line_number: Some(1),
-            link_type: "wiki".to_string(),
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-        }).unwrap();
+        links
+            .insert(&LinkRecord {
+                id: None,
+                source_note_id: "note-1".to_string(),
+                target_slug: "note-2".to_string(),
+                target_note_id: Some("note-2".to_string()),
+                link_text: None,
+                context: None,
+                line_number: Some(1),
+                link_type: "wiki".to_string(),
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+            })
+            .unwrap();
 
         // Insert a citation link
-        links.insert(&LinkRecord {
-            id: None,
-            source_note_id: "note-1".to_string(),
-            target_slug: "note-2".to_string(),
-            target_note_id: Some("note-2".to_string()),
-            link_text: None,
-            context: None,
-            line_number: Some(2),
-            link_type: "citation".to_string(),
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-        }).unwrap();
+        links
+            .insert(&LinkRecord {
+                id: None,
+                source_note_id: "note-1".to_string(),
+                target_slug: "note-2".to_string(),
+                target_note_id: Some("note-2".to_string()),
+                link_text: None,
+                context: None,
+                line_number: Some(2),
+                link_type: "citation".to_string(),
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+            })
+            .unwrap();
 
         // Get all outgoing
         let all = links.get_outgoing("note-1").unwrap();
@@ -413,17 +421,19 @@ mod tests {
         let links = db.links();
 
         // note-1 cites note-2
-        links.insert(&LinkRecord {
-            id: None,
-            source_note_id: "note-1".to_string(),
-            target_slug: "note-2".to_string(),
-            target_note_id: Some("note-2".to_string()),
-            link_text: None,
-            context: None,
-            line_number: Some(1),
-            link_type: "citation".to_string(),
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-        }).unwrap();
+        links
+            .insert(&LinkRecord {
+                id: None,
+                source_note_id: "note-1".to_string(),
+                target_slug: "note-2".to_string(),
+                target_note_id: Some("note-2".to_string()),
+                link_text: None,
+                context: None,
+                line_number: Some(1),
+                link_type: "citation".to_string(),
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+            })
+            .unwrap();
 
         let citing = links.get_citing_notes("note-2").unwrap();
         assert_eq!(citing.len(), 1);

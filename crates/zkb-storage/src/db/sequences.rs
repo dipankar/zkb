@@ -1,6 +1,6 @@
 //! Sequence database operations
 
-use rusqlite::{params, Connection, Row};
+use rusqlite::{Connection, Row, params};
 use serde::{Deserialize, Serialize};
 
 use crate::error::StorageResult;
@@ -87,7 +87,7 @@ impl<'a> Sequences<'a> {
     /// List all sequences
     pub fn list(&self) -> StorageResult<Vec<SequenceRecord>> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, name, description, created_at, updated_at FROM sequences ORDER BY name"
+            "SELECT id, name, description, created_at, updated_at FROM sequences ORDER BY name",
         )?;
 
         let rows = stmt.query_map([], SequenceRecord::from_row)?;
@@ -101,15 +101,19 @@ impl<'a> Sequences<'a> {
 
     /// Delete a sequence
     pub fn delete(&self, id: &str) -> StorageResult<bool> {
-        let rows = self.conn.execute(
-            "DELETE FROM sequences WHERE id = ?1",
-            params![id],
-        )?;
+        let rows = self
+            .conn
+            .execute("DELETE FROM sequences WHERE id = ?1", params![id])?;
         Ok(rows > 0)
     }
 
     /// Add a note to a sequence
-    pub fn add_note(&self, sequence_id: &str, note_id: &str, position: Option<u32>) -> StorageResult<u32> {
+    pub fn add_note(
+        &self,
+        sequence_id: &str,
+        note_id: &str,
+        position: Option<u32>,
+    ) -> StorageResult<u32> {
         let pos = match position {
             Some(p) => p,
             None => {
@@ -198,23 +202,25 @@ mod tests {
 
         // Insert test notes
         for i in 1..=3 {
-            db.notes().insert(&NoteRecord {
-                id: format!("note-{}", i),
-                title: format!("Note {}", i),
-                slug: format!("note-{}", i),
-                content: format!("Content {}", i),
-                content_hash: format!("hash{}", i),
-                created_at: "2024-01-01T00:00:00Z".to_string(),
-                updated_at: "2024-01-01T00:00:00Z".to_string(),
-                note_type: "permanent".to_string(),
-                source_path: None,
-                metadata: None,
-                folgezettel_id: None,
-                source_url: None,
-                source_authors: None,
-                promoted_from: None,
-                promoted_at: None,
-            }).unwrap();
+            db.notes()
+                .insert(&NoteRecord {
+                    id: format!("note-{}", i),
+                    title: format!("Note {}", i),
+                    slug: format!("note-{}", i),
+                    content: format!("Content {}", i),
+                    content_hash: format!("hash{}", i),
+                    created_at: "2024-01-01T00:00:00Z".to_string(),
+                    updated_at: "2024-01-01T00:00:00Z".to_string(),
+                    note_type: "permanent".to_string(),
+                    source_path: None,
+                    metadata: None,
+                    folgezettel_id: None,
+                    source_url: None,
+                    source_authors: None,
+                    promoted_from: None,
+                    promoted_at: None,
+                })
+                .unwrap();
         }
 
         db
@@ -225,13 +231,15 @@ mod tests {
         let db = setup_db();
         let sequences = db.sequences();
 
-        sequences.create(&SequenceRecord {
-            id: "seq-1".to_string(),
-            name: "My Sequence".to_string(),
-            description: Some("A test sequence".to_string()),
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-            updated_at: "2024-01-01T00:00:00Z".to_string(),
-        }).unwrap();
+        sequences
+            .create(&SequenceRecord {
+                id: "seq-1".to_string(),
+                name: "My Sequence".to_string(),
+                description: Some("A test sequence".to_string()),
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+                updated_at: "2024-01-01T00:00:00Z".to_string(),
+            })
+            .unwrap();
 
         let seq = sequences.get_by_name("My Sequence").unwrap();
         assert!(seq.is_some());
@@ -242,13 +250,15 @@ mod tests {
         let db = setup_db();
         let sequences = db.sequences();
 
-        sequences.create(&SequenceRecord {
-            id: "seq-1".to_string(),
-            name: "My Sequence".to_string(),
-            description: None,
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-            updated_at: "2024-01-01T00:00:00Z".to_string(),
-        }).unwrap();
+        sequences
+            .create(&SequenceRecord {
+                id: "seq-1".to_string(),
+                name: "My Sequence".to_string(),
+                description: None,
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+                updated_at: "2024-01-01T00:00:00Z".to_string(),
+            })
+            .unwrap();
 
         sequences.add_note("seq-1", "note-1", None).unwrap();
         sequences.add_note("seq-1", "note-2", None).unwrap();
@@ -266,20 +276,31 @@ mod tests {
         let db = setup_db();
         let sequences = db.sequences();
 
-        sequences.create(&SequenceRecord {
-            id: "seq-1".to_string(),
-            name: "My Sequence".to_string(),
-            description: None,
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-            updated_at: "2024-01-01T00:00:00Z".to_string(),
-        }).unwrap();
+        sequences
+            .create(&SequenceRecord {
+                id: "seq-1".to_string(),
+                name: "My Sequence".to_string(),
+                description: None,
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+                updated_at: "2024-01-01T00:00:00Z".to_string(),
+            })
+            .unwrap();
 
         sequences.add_note("seq-1", "note-1", None).unwrap();
         sequences.add_note("seq-1", "note-2", None).unwrap();
         sequences.add_note("seq-1", "note-3", None).unwrap();
 
         // Reorder
-        sequences.reorder("seq-1", &["note-3".to_string(), "note-1".to_string(), "note-2".to_string()]).unwrap();
+        sequences
+            .reorder(
+                "seq-1",
+                &[
+                    "note-3".to_string(),
+                    "note-1".to_string(),
+                    "note-2".to_string(),
+                ],
+            )
+            .unwrap();
 
         let notes = sequences.get_notes("seq-1").unwrap();
         assert_eq!(notes[0].note_id, "note-3");

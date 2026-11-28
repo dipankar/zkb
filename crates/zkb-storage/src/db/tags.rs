@@ -1,6 +1,6 @@
 //! Tag database operations
 
-use rusqlite::{params, Connection, Row};
+use rusqlite::{Connection, Row, params};
 use serde::{Deserialize, Serialize};
 
 use crate::error::StorageResult;
@@ -86,9 +86,9 @@ impl<'a> Tags<'a> {
 
     /// List all tags
     pub fn list(&self) -> StorageResult<Vec<TagRecord>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, name, created_at FROM tags ORDER BY name"
-        )?;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, name, created_at FROM tags ORDER BY name")?;
 
         let rows = stmt.query_map([], TagRecord::from_row)?;
 
@@ -108,7 +108,7 @@ impl<'a> Tags<'a> {
             LEFT JOIN note_tags nt ON t.id = nt.tag_id
             GROUP BY t.id
             ORDER BY count DESC, t.name ASC
-            "#
+            "#,
         )?;
 
         let rows = stmt.query_map([], |row| {
@@ -142,10 +142,9 @@ impl<'a> Tags<'a> {
     pub fn delete(&self, name: &str) -> StorageResult<bool> {
         let normalized = name.trim().to_lowercase();
 
-        let rows = self.conn.execute(
-            "DELETE FROM tags WHERE name = ?1",
-            params![normalized],
-        )?;
+        let rows = self
+            .conn
+            .execute("DELETE FROM tags WHERE name = ?1", params![normalized])?;
         Ok(rows > 0)
     }
 
@@ -173,7 +172,7 @@ impl<'a> Tags<'a> {
             "SELECT t.name FROM tags t
              JOIN note_tags nt ON t.id = nt.tag_id
              WHERE nt.note_id = ?1
-             ORDER BY t.name"
+             ORDER BY t.name",
         )?;
 
         let rows = stmt.query_map(params![note_id], |row| row.get(0))?;
@@ -192,7 +191,7 @@ impl<'a> Tags<'a> {
         let mut stmt = self.conn.prepare(
             "SELECT nt.note_id FROM note_tags nt
              JOIN tags t ON nt.tag_id = t.id
-             WHERE t.name = ?1"
+             WHERE t.name = ?1",
         )?;
 
         let rows = stmt.query_map(params![normalized], |row| row.get(0))?;
@@ -206,10 +205,9 @@ impl<'a> Tags<'a> {
 
     /// Remove all tags from a note
     pub fn clear_note_tags(&self, note_id: &str) -> StorageResult<usize> {
-        let rows = self.conn.execute(
-            "DELETE FROM note_tags WHERE note_id = ?1",
-            params![note_id],
-        )?;
+        let rows = self
+            .conn
+            .execute("DELETE FROM note_tags WHERE note_id = ?1", params![note_id])?;
         Ok(rows)
     }
 
@@ -230,7 +228,11 @@ impl<'a> Tags<'a> {
     }
 
     /// Bulk remove a tag from multiple notes
-    pub fn bulk_remove_from_notes(&self, tag_name: &str, note_ids: &[String]) -> StorageResult<usize> {
+    pub fn bulk_remove_from_notes(
+        &self,
+        tag_name: &str,
+        note_ids: &[String],
+    ) -> StorageResult<usize> {
         let normalized = tag_name.trim().to_lowercase();
 
         let tag = self.get_by_name(&normalized)?;
@@ -267,23 +269,25 @@ mod tests {
         let db = Database::in_memory().unwrap();
 
         // Insert a test note
-        db.notes().insert(&NoteRecord {
-            id: "note-1".to_string(),
-            title: "Note 1".to_string(),
-            slug: "note-1".to_string(),
-            content: "Content 1".to_string(),
-            content_hash: "hash1".to_string(),
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-            updated_at: "2024-01-01T00:00:00Z".to_string(),
-            note_type: "permanent".to_string(),
-            source_path: None,
-            metadata: None,
-            folgezettel_id: None,
-            source_url: None,
-            source_authors: None,
-            promoted_from: None,
-            promoted_at: None,
-        }).unwrap();
+        db.notes()
+            .insert(&NoteRecord {
+                id: "note-1".to_string(),
+                title: "Note 1".to_string(),
+                slug: "note-1".to_string(),
+                content: "Content 1".to_string(),
+                content_hash: "hash1".to_string(),
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+                updated_at: "2024-01-01T00:00:00Z".to_string(),
+                note_type: "permanent".to_string(),
+                source_path: None,
+                metadata: None,
+                folgezettel_id: None,
+                source_url: None,
+                source_authors: None,
+                promoted_from: None,
+                promoted_at: None,
+            })
+            .unwrap();
 
         db
     }

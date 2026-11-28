@@ -9,7 +9,7 @@ mod output;
 
 use cli::{Cli, Commands};
 use output::Output;
-use zkb_lib::zkb_storage::{Vault, TenantRegistry, resolve_root};
+use zkb_lib::zkb_storage::{TenantRegistry, Vault, resolve_root};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -68,12 +68,15 @@ async fn main() -> Result<()> {
 
         Commands::Mcp { root } => {
             let mcp_root = root.or(cli.root.clone());
-            zkb_lib::zkb_mcp::run_mcp_server(mcp_root).await
+            zkb_lib::zkb_mcp::run_mcp_server(mcp_root)
+                .await
                 .map_err(|e| anyhow::anyhow!("MCP server error: {}", e))?;
         }
 
         Commands::Backup { action } => {
-            let tenant_name = cli.tenant.as_ref()
+            let tenant_name = cli
+                .tenant
+                .as_ref()
                 .ok_or_else(|| anyhow::anyhow!("Backup requires --tenant/-T flag"))?;
             let root = resolve_root(cli.root.as_deref())?;
             let registry = TenantRegistry::open(&root)?;
@@ -93,13 +96,16 @@ async fn main() -> Result<()> {
 
 /// Resolve vault from --tenant flag via registry
 fn resolve_vault(cli: &Cli) -> Result<Vault> {
-    let tenant_name = cli.tenant.as_ref()
+    let tenant_name = cli
+        .tenant
+        .as_ref()
         .ok_or_else(|| anyhow::anyhow!("Required: --tenant/-T <name> or ZKB_TENANT env var"))?;
     let root = resolve_root(cli.root.as_deref())
         .map_err(|e| anyhow::anyhow!("Failed to resolve root: {}", e))?;
     let registry = TenantRegistry::open(&root)
         .map_err(|e| anyhow::anyhow!("Failed to open registry: {}", e))?;
-    registry.open_vault(tenant_name)
+    registry
+        .open_vault(tenant_name)
         .map_err(|e| anyhow::anyhow!("Failed to open tenant '{}': {}", tenant_name, e))
 }
 
@@ -110,7 +116,12 @@ async fn dispatch_vault_command(command: Commands, vault: Vault, output: &Output
             commands::note::run(&vault, action, output)?;
         }
 
-        Commands::Search { query, title_only, tag, limit } => {
+        Commands::Search {
+            query,
+            title_only,
+            tag,
+            limit,
+        } => {
             commands::search::run(&vault, &query, title_only, tag.as_deref(), limit, output)?;
         }
 
@@ -130,11 +141,19 @@ async fn dispatch_vault_command(command: Commands, vault: Vault, output: &Output
             commands::template::run(&vault, action, output)?;
         }
 
-        Commands::Daily { date, create, template } => {
+        Commands::Daily {
+            date,
+            create,
+            template,
+        } => {
             commands::daily::run(&vault, date.as_deref(), create, template.as_deref(), output)?;
         }
 
-        Commands::Import { path, pattern, dry_run } => {
+        Commands::Import {
+            path,
+            pattern,
+            dry_run,
+        } => {
             commands::import::run(&vault, &path, &pattern, dry_run, output)?;
         }
 
@@ -142,7 +161,12 @@ async fn dispatch_vault_command(command: Commands, vault: Vault, output: &Output
             commands::stats::run(&vault, output)?;
         }
 
-        Commands::Serve { port, bind, cors, cors_origin } => {
+        Commands::Serve {
+            port,
+            bind,
+            cors,
+            cors_origin,
+        } => {
             commands::serve::run(vault, &bind, port, cors, cors_origin).await?;
         }
 
@@ -166,7 +190,12 @@ async fn dispatch_vault_command(command: Commands, vault: Vault, output: &Output
             commands::retrieve::run(&vault, &query, limit, output)?;
         }
 
-        Commands::Promote { note, to, context, discard } => {
+        Commands::Promote {
+            note,
+            to,
+            context,
+            discard,
+        } => {
             commands::promote::run(&vault, &note, &to, context, discard, output)?;
         }
 

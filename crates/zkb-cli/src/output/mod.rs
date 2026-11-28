@@ -75,7 +75,13 @@ impl Output {
     }
 
     /// Print data with pagination info
-    pub fn paginated<T: serde::Serialize>(&self, data: &T, total: u64, limit: usize, offset: usize) {
+    pub fn paginated<T: serde::Serialize>(
+        &self,
+        data: &T,
+        total: u64,
+        limit: usize,
+        offset: usize,
+    ) {
         match self.format {
             OutputFormat::Human => {
                 // Human format handled by caller

@@ -68,7 +68,9 @@ pub fn rebuild_from_mirrors(vault: &Vault) -> GitResult<RebuildReport> {
                 let yaml: zkb_storage::MirrorFrontmatter = match serde_yaml::from_str(&yaml_raw) {
                     Ok(fm) => fm,
                     Err(e) => {
-                        report.errors.push((slug.clone(), format!("Bad frontmatter: {e}")));
+                        report
+                            .errors
+                            .push((slug.clone(), format!("Bad frontmatter: {e}")));
                         continue;
                     }
                 };
@@ -111,7 +113,9 @@ pub fn rebuild_from_mirrors(vault: &Vault) -> GitResult<RebuildReport> {
             }
             Ok(None) => {
                 // Mirror file disappeared between listing and reading
-                report.errors.push((slug.clone(), "Mirror file disappeared".to_string()));
+                report
+                    .errors
+                    .push((slug.clone(), "Mirror file disappeared".to_string()));
             }
             Err(e) => {
                 report.errors.push((slug.clone(), e.to_string()));

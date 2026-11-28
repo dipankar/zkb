@@ -1,6 +1,6 @@
 //! Full-text search using FTS5
 
-use rusqlite::{params, Connection};
+use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
 use crate::error::StorageResult;
@@ -25,14 +25,18 @@ impl<'a> Fts<'a> {
     }
 
     /// Index a note for full-text search
-    pub fn index(&self, note_id: &str, title: &str, content: &str, tags: &[String]) -> StorageResult<()> {
+    pub fn index(
+        &self,
+        note_id: &str,
+        title: &str,
+        content: &str,
+        tags: &[String],
+    ) -> StorageResult<()> {
         let tags_str = tags.join(" ");
 
         // Delete existing entry
-        self.conn.execute(
-            "DELETE FROM notes_fts WHERE note_id = ?1",
-            params![note_id],
-        )?;
+        self.conn
+            .execute("DELETE FROM notes_fts WHERE note_id = ?1", params![note_id])?;
 
         // Insert new entry
         self.conn.execute(
@@ -45,15 +49,18 @@ impl<'a> Fts<'a> {
 
     /// Remove a note from the search index
     pub fn remove(&self, note_id: &str) -> StorageResult<()> {
-        self.conn.execute(
-            "DELETE FROM notes_fts WHERE note_id = ?1",
-            params![note_id],
-        )?;
+        self.conn
+            .execute("DELETE FROM notes_fts WHERE note_id = ?1", params![note_id])?;
         Ok(())
     }
 
     /// Search notes
-    pub fn search(&self, query: &str, limit: usize, offset: usize) -> StorageResult<Vec<SearchHit>> {
+    pub fn search(
+        &self,
+        query: &str,
+        limit: usize,
+        offset: usize,
+    ) -> StorageResult<Vec<SearchHit>> {
         let fts_query = prepare_fts_query(query);
 
         let mut stmt = self.conn.prepare(
@@ -197,14 +204,16 @@ mod tests {
             "Rust Programming",
             "This is a note about Rust programming language and memory safety.",
             &["rust".to_string(), "programming".to_string()],
-        ).unwrap();
+        )
+        .unwrap();
 
         fts.index(
             "note-2",
             "Python Basics",
             "Python is a great language for beginners.",
             &["python".to_string()],
-        ).unwrap();
+        )
+        .unwrap();
 
         let results = fts.search("rust", 10, 0).unwrap();
         assert_eq!(results.len(), 1);
@@ -221,7 +230,8 @@ mod tests {
             "Memory Safety in Rust",
             "Rust provides memory safety without garbage collection.",
             &["rust".to_string()],
-        ).unwrap();
+        )
+        .unwrap();
 
         let results = fts.search("memory safety", 10, 0).unwrap();
         assert_eq!(results.len(), 1);
@@ -233,7 +243,8 @@ mod tests {
         let fts = db.fts();
 
         fts.index("note-1", "Rust Guide", "content", &[]).unwrap();
-        fts.index("note-2", "Python Guide", "rust in the content", &[]).unwrap();
+        fts.index("note-2", "Python Guide", "rust in the content", &[])
+            .unwrap();
 
         let results = fts.search_titles("rust", 10).unwrap();
         assert_eq!(results.len(), 1);
@@ -245,7 +256,8 @@ mod tests {
         let db = Database::in_memory().unwrap();
         let fts = db.fts();
 
-        fts.index("note-1", "Test Note", "test content", &[]).unwrap();
+        fts.index("note-1", "Test Note", "test content", &[])
+            .unwrap();
 
         let results = fts.search("test", 10, 0).unwrap();
         assert_eq!(results.len(), 1);
@@ -267,7 +279,8 @@ mod tests {
                 &format!("Note {}", i),
                 "common search term here",
                 &[],
-            ).unwrap();
+            )
+            .unwrap();
         }
 
         let count = fts.count("common").unwrap();

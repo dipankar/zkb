@@ -96,7 +96,7 @@ pub trait LinkGraph {
 /// Full-text search backend.
 pub trait SearchIndex {
     fn search(&self, query: &str, limit: usize, offset: usize)
-        -> CoreStorageResult<Vec<SearchHit>>;
+    -> CoreStorageResult<Vec<SearchHit>>;
     fn count(&self, query: &str) -> CoreStorageResult<u64>;
 }
 

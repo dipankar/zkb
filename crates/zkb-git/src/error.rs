@@ -24,7 +24,9 @@ pub enum GitError {
     #[error("Conflict markers found in mirror file: {slug} ({path})")]
     ConflictMarkers { slug: String, path: PathBuf },
 
-    #[error("Reconciliation aborted due to conflicts: {count} file(s) have unresolved git conflict markers")]
+    #[error(
+        "Reconciliation aborted due to conflicts: {count} file(s) have unresolved git conflict markers"
+    )]
     ConflictsAborted { count: usize },
 
     #[error("Invalid strategy: {0}")]

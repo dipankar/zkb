@@ -38,7 +38,9 @@ pub enum GitChange {
 impl GitContext {
     /// Discover whether `vault_path` lies inside a git repository.
     pub fn detect(vault_path: &Path) -> GitResult<Self> {
-        let vault_path = vault_path.canonicalize().unwrap_or_else(|_| vault_path.to_path_buf());
+        let vault_path = vault_path
+            .canonicalize()
+            .unwrap_or_else(|_| vault_path.to_path_buf());
         let repo = match Repository::discover(&vault_path) {
             Ok(r) => Some(r),
             Err(_) => None,
@@ -78,12 +80,10 @@ impl GitContext {
     /// Whether the working tree is clean (no uncommitted changes).
     pub fn is_clean(&self) -> bool {
         match self.repo.as_ref() {
-            Some(repo) => {
-                match repo.statuses(None) {
-                    Ok(statuses) => statuses.is_empty(),
-                    Err(_) => false,
-                }
-            }
+            Some(repo) => match repo.statuses(None) {
+                Ok(statuses) => statuses.is_empty(),
+                Err(_) => false,
+            },
             None => true,
         }
     }
@@ -128,9 +128,7 @@ impl GitContext {
     }
 
     /// Return the path relative to the vault root, if the file is inside the vault.
-    fn vault_relative_path(&self,
-        path: &Path,
-    ) -> Option<PathBuf> {
+    fn vault_relative_path(&self, path: &Path) -> Option<PathBuf> {
         let full_path = if path.is_absolute() {
             path.to_path_buf()
         } else {
@@ -139,7 +137,10 @@ impl GitContext {
             repo_path.join(path)
         };
 
-        full_path.strip_prefix(&self.vault_path).ok().map(Path::to_path_buf)
+        full_path
+            .strip_prefix(&self.vault_path)
+            .ok()
+            .map(Path::to_path_buf)
     }
 }
 
@@ -173,15 +174,8 @@ mod tests {
             id
         };
         let tree = repo.find_tree(tree_id).unwrap();
-        repo.commit(
-            Some("HEAD"),
-            &sig,
-            &sig,
-            "initial",
-            &tree,
-            &[],
-        )
-        .unwrap();
+        repo.commit(Some("HEAD"), &sig, &sig, "initial", &tree, &[])
+            .unwrap();
 
         let ctx = GitContext::detect(tmp.path()).unwrap();
         assert!(ctx.is_git_repo());

@@ -1,6 +1,6 @@
 //! Attachment database operations
 
-use rusqlite::{params, Connection, Row};
+use rusqlite::{Connection, Row, params};
 use serde::{Deserialize, Serialize};
 
 use crate::error::StorageResult;
@@ -19,7 +19,8 @@ pub struct AttachmentRecord {
     pub created_at: String,
 }
 
-const ATT_COLUMNS: &str = "id, note_id, filename, content_hash, mime_type, size_bytes, pack_offset, alt_text, created_at";
+const ATT_COLUMNS: &str =
+    "id, note_id, filename, content_hash, mime_type, size_bytes, pack_offset, alt_text, created_at";
 
 impl AttachmentRecord {
     fn from_row(row: &Row) -> rusqlite::Result<Self> {
@@ -72,7 +73,9 @@ impl<'a> Attachments<'a> {
     /// Get attachment by ID
     pub fn get_by_id(&self, id: &str) -> StorageResult<Option<AttachmentRecord>> {
         let sql = format!("SELECT {} FROM attachments WHERE id = ?1", ATT_COLUMNS);
-        let result = self.conn.query_row(&sql, params![id], AttachmentRecord::from_row);
+        let result = self
+            .conn
+            .query_row(&sql, params![id], AttachmentRecord::from_row);
 
         match result {
             Ok(record) => Ok(Some(record)),
@@ -83,8 +86,13 @@ impl<'a> Attachments<'a> {
 
     /// Get attachment by content hash
     pub fn get_by_hash(&self, content_hash: &str) -> StorageResult<Option<AttachmentRecord>> {
-        let sql = format!("SELECT {} FROM attachments WHERE content_hash = ?1", ATT_COLUMNS);
-        let result = self.conn.query_row(&sql, params![content_hash], AttachmentRecord::from_row);
+        let sql = format!(
+            "SELECT {} FROM attachments WHERE content_hash = ?1",
+            ATT_COLUMNS
+        );
+        let result = self
+            .conn
+            .query_row(&sql, params![content_hash], AttachmentRecord::from_row);
 
         match result {
             Ok(record) => Ok(Some(record)),
@@ -116,7 +124,10 @@ impl<'a> Attachments<'a> {
             ATT_COLUMNS
         );
         let mut stmt = self.conn.prepare(&sql)?;
-        let rows = stmt.query_map(params![limit as i64, offset as i64], AttachmentRecord::from_row)?;
+        let rows = stmt.query_map(
+            params![limit as i64, offset as i64],
+            AttachmentRecord::from_row,
+        )?;
 
         let mut attachments = Vec::new();
         for row in rows {
@@ -136,20 +147,17 @@ impl<'a> Attachments<'a> {
 
     /// Delete an attachment
     pub fn delete(&self, id: &str) -> StorageResult<bool> {
-        let rows = self.conn.execute(
-            "DELETE FROM attachments WHERE id = ?1",
-            params![id],
-        )?;
+        let rows = self
+            .conn
+            .execute("DELETE FROM attachments WHERE id = ?1", params![id])?;
         Ok(rows > 0)
     }
 
     /// Count attachments
     pub fn count(&self) -> StorageResult<u64> {
-        let count: i64 = self.conn.query_row(
-            "SELECT COUNT(*) FROM attachments",
-            [],
-            |row| row.get(0),
-        )?;
+        let count: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM attachments", [], |row| row.get(0))?;
         Ok(count as u64)
     }
 
@@ -165,9 +173,9 @@ impl<'a> Attachments<'a> {
 
     /// Get all content hashes (for GC)
     pub fn all_content_hashes(&self) -> StorageResult<Vec<String>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT DISTINCT content_hash FROM attachments",
-        )?;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT DISTINCT content_hash FROM attachments")?;
 
         let rows = stmt.query_map([], |row| row.get(0))?;
 
@@ -179,11 +187,7 @@ impl<'a> Attachments<'a> {
     }
 
     /// Update pack_offset for all attachments with a given content hash.
-    pub fn update_pack_offset(
-        &self,
-        content_hash: &str,
-        pack_offset: i64,
-    ) -> StorageResult<usize> {
+    pub fn update_pack_offset(&self, content_hash: &str, pack_offset: i64) -> StorageResult<usize> {
         let rows = self.conn.execute(
             "UPDATE attachments SET pack_offset = ?1 WHERE content_hash = ?2",
             params![pack_offset, content_hash],
@@ -239,38 +243,42 @@ mod tests {
         let db = setup_db();
 
         // Insert a note first
-        db.notes().insert(&crate::db::NoteRecord {
-            id: "note-1".to_string(),
-            title: "Note 1".to_string(),
-            slug: "note-1".to_string(),
-            content: "Test content".to_string(),
-            content_hash: "hash1".to_string(),
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-            updated_at: "2024-01-01T00:00:00Z".to_string(),
-            note_type: "permanent".to_string(),
-            source_path: None,
-            metadata: None,
-            folgezettel_id: None,
-            source_url: None,
-            source_authors: None,
-            promoted_from: None,
-            promoted_at: None,
-        }).unwrap();
+        db.notes()
+            .insert(&crate::db::NoteRecord {
+                id: "note-1".to_string(),
+                title: "Note 1".to_string(),
+                slug: "note-1".to_string(),
+                content: "Test content".to_string(),
+                content_hash: "hash1".to_string(),
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+                updated_at: "2024-01-01T00:00:00Z".to_string(),
+                note_type: "permanent".to_string(),
+                source_path: None,
+                metadata: None,
+                folgezettel_id: None,
+                source_url: None,
+                source_authors: None,
+                promoted_from: None,
+                promoted_at: None,
+            })
+            .unwrap();
 
         let attachments = db.attachments();
 
         // Insert attachment linked to note
-        attachments.insert(&AttachmentRecord {
-            id: "att-1".to_string(),
-            note_id: Some("note-1".to_string()),
-            filename: "test.pdf".to_string(),
-            content_hash: "abc123".to_string(),
-            mime_type: Some("application/pdf".to_string()),
-            size_bytes: 1024,
-            pack_offset: None,
-            alt_text: None,
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-        }).unwrap();
+        attachments
+            .insert(&AttachmentRecord {
+                id: "att-1".to_string(),
+                note_id: Some("note-1".to_string()),
+                filename: "test.pdf".to_string(),
+                content_hash: "abc123".to_string(),
+                mime_type: Some("application/pdf".to_string()),
+                size_bytes: 1024,
+                pack_offset: None,
+                alt_text: None,
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+            })
+            .unwrap();
 
         let note_attachments = attachments.get_for_note("note-1").unwrap();
         assert_eq!(note_attachments.len(), 1);
@@ -281,44 +289,50 @@ mod tests {
         let db = setup_db();
 
         // Insert a note first (required by foreign key)
-        db.notes().insert(&crate::db::NoteRecord {
-            id: "note-1".to_string(),
-            title: "Note 1".to_string(),
-            slug: "note-1".to_string(),
-            content: "Test content".to_string(),
-            content_hash: "hash1".to_string(),
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-            updated_at: "2024-01-01T00:00:00Z".to_string(),
-            note_type: "permanent".to_string(),
-            source_path: None,
-            metadata: None,
-            folgezettel_id: None,
-            source_url: None,
-            source_authors: None,
-            promoted_from: None,
-            promoted_at: None,
-        }).unwrap();
+        db.notes()
+            .insert(&crate::db::NoteRecord {
+                id: "note-1".to_string(),
+                title: "Note 1".to_string(),
+                slug: "note-1".to_string(),
+                content: "Test content".to_string(),
+                content_hash: "hash1".to_string(),
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+                updated_at: "2024-01-01T00:00:00Z".to_string(),
+                note_type: "permanent".to_string(),
+                source_path: None,
+                metadata: None,
+                folgezettel_id: None,
+                source_url: None,
+                source_authors: None,
+                promoted_from: None,
+                promoted_at: None,
+            })
+            .unwrap();
 
         let attachments = db.attachments();
 
-        attachments.insert(&AttachmentRecord {
-            id: "att-1".to_string(),
-            note_id: None,
-            filename: "test.pdf".to_string(),
-            content_hash: "abc123".to_string(),
-            mime_type: None,
-            size_bytes: 512,
-            pack_offset: None,
-            alt_text: None,
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-        }).unwrap();
+        attachments
+            .insert(&AttachmentRecord {
+                id: "att-1".to_string(),
+                note_id: None,
+                filename: "test.pdf".to_string(),
+                content_hash: "abc123".to_string(),
+                mime_type: None,
+                size_bytes: 512,
+                pack_offset: None,
+                alt_text: None,
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+            })
+            .unwrap();
 
         // Initially no note
         let att = attachments.get_by_id("att-1").unwrap().unwrap();
         assert!(att.note_id.is_none());
 
         // Link to note
-        attachments.update_note_link("att-1", Some("note-1")).unwrap();
+        attachments
+            .update_note_link("att-1", Some("note-1"))
+            .unwrap();
         let att = attachments.get_by_id("att-1").unwrap().unwrap();
         assert_eq!(att.note_id, Some("note-1".to_string()));
 
@@ -333,17 +347,19 @@ mod tests {
         let db = setup_db();
         let attachments = db.attachments();
 
-        attachments.insert(&AttachmentRecord {
-            id: "att-1".to_string(),
-            note_id: None,
-            filename: "test.pdf".to_string(),
-            content_hash: "abc123".to_string(),
-            mime_type: None,
-            size_bytes: 512,
-            pack_offset: None,
-            alt_text: None,
-            created_at: "2024-01-01T00:00:00Z".to_string(),
-        }).unwrap();
+        attachments
+            .insert(&AttachmentRecord {
+                id: "att-1".to_string(),
+                note_id: None,
+                filename: "test.pdf".to_string(),
+                content_hash: "abc123".to_string(),
+                mime_type: None,
+                size_bytes: 512,
+                pack_offset: None,
+                alt_text: None,
+                created_at: "2024-01-01T00:00:00Z".to_string(),
+            })
+            .unwrap();
 
         assert!(attachments.get_by_id("att-1").unwrap().is_some());
         assert!(attachments.delete("att-1").unwrap());
