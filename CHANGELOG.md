@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-05-07
+
+### Fixed
+- Fixed Dockerfile `ARG APP_NAME` scope so `strip` no longer errors on a directory
+- Switched x86_64-apple-darwin release build to `macos-latest` (cross-compile) to avoid macos-13 queue delays
+- Added `CARGO_PROFILE_RELEASE_LTO=thin` in Docker build to reduce memory pressure
+
 ## [0.1.5] - 2026-05-07
 
 ### Fixed

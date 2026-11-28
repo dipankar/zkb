@@ -45,7 +45,7 @@ jobs:
             asset_name: zkb-x86_64-unknown-linux-gnu
 
           - target: x86_64-apple-darwin
-            os: macos-13
+            os: macos-latest
             binary: zkb
             asset_name: zkb-x86_64-apple-darwin
 

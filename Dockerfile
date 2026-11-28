@@ -10,6 +10,7 @@ ARG APP_NAME=zkb
 # Builder stage
 # =============================================================================
 FROM rust:${RUST_VERSION}-slim-bookworm AS builder
+ARG APP_NAME
 
 # Install build dependencies for openssl, cmake (required by vendored libgit2),
 # and other C libraries.
@@ -28,8 +29,10 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates/ ./crates/
 COPY examples/ ./examples/
 
-# Build the release binaries
-RUN cargo build --workspace --locked --release \
+# Build the release binaries.
+# Use thin LTO and multiple codegen units to avoid OOM in constrained CI runners.
+RUN CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+    cargo build --workspace --locked --release \
     && strip target/release/${APP_NAME}
 
 # =============================================================================
