@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-05-07
+
+### Fixed
+- Revert x86_64-apple-darwin release build back to `macos-13` (cross-compilation from `macos-latest` fails on OpenSSL architecture mismatch)
+
 ## [0.1.6] - 2026-05-07
 
 ### Fixed
