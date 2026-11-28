@@ -3296,7 +3296,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-api"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "chrono",
  "serde",
@@ -3307,7 +3307,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-backup"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "blake3",
  "chrono",
@@ -3326,7 +3326,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-cli"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3347,7 +3347,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-core"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "blake3",
  "chrono",
@@ -3363,7 +3363,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-git"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "git2",
  "regex",
@@ -3379,7 +3379,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-lib"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "chrono",
  "serde",
@@ -3400,7 +3400,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-mcp"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "async-trait",
  "chrono",
@@ -3421,7 +3421,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-notes"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "chrono",
  "glob",
@@ -3439,7 +3439,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-search"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "rusqlite",
  "serde",
@@ -3452,7 +3452,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-server"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "axum",
  "serde",
@@ -3473,7 +3473,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-skills"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "blake3",
  "chrono",
@@ -3488,7 +3488,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-storage"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "blake3",
  "chrono",
@@ -3507,7 +3507,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-synthesis"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -3523,7 +3523,7 @@ dependencies = [
 
 [[package]]
 name = "zkb-templates"
-version = "0.1.1"
+version = "0.1.4"
 dependencies = [
  "chrono",
  "regex",

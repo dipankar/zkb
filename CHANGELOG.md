@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-05-07
+
+### Fixed
+- Regenerated `Cargo.lock` after version bump to fix `--locked` CI builds
+- Added `RUSTSEC-2025-0119` ignore to `deny.toml` (`number_prefix` unmaintained, non-security)
+
 ## [0.1.3] - 2026-05-07
 
 ### Security
