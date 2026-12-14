@@ -62,6 +62,10 @@ impl<'a> Fts<'a> {
         offset: usize,
     ) -> StorageResult<Vec<SearchHit>> {
         let fts_query = prepare_fts_query(query);
+        // An empty MATCH expression is an FTS5 syntax error; nothing matches it.
+        if fts_query.is_empty() {
+            return Ok(Vec::new());
+        }
 
         let mut stmt = self.conn.prepare(
             r#"
@@ -96,6 +100,9 @@ impl<'a> Fts<'a> {
     /// Count search results
     pub fn count(&self, query: &str) -> StorageResult<u64> {
         let fts_query = prepare_fts_query(query);
+        if fts_query.is_empty() {
+            return Ok(0);
+        }
 
         let count: i64 = self.conn.query_row(
             "SELECT COUNT(*) FROM notes_fts WHERE notes_fts MATCH ?1",
@@ -108,7 +115,11 @@ impl<'a> Fts<'a> {
 
     /// Search in titles only
     pub fn search_titles(&self, query: &str, limit: usize) -> StorageResult<Vec<SearchHit>> {
-        let fts_query = format!("title:{}", prepare_fts_query(query));
+        let terms = prepare_fts_query(query);
+        if terms.is_empty() {
+            return Ok(Vec::new());
+        }
+        let fts_query = format!("title:{}", terms);
 
         let mut stmt = self.conn.prepare(
             r#"
@@ -193,6 +204,15 @@ impl super::Database {
 mod tests {
 
     use crate::db::Database;
+
+    #[test]
+    fn blank_query_matches_nothing_instead_of_erroring() {
+        let db = Database::in_memory().unwrap();
+        db.fts().index("n1", "Title", "body", &[]).unwrap();
+        assert!(db.fts().search("   ", 10, 0).unwrap().is_empty());
+        assert_eq!(db.fts().count("").unwrap(), 0);
+        assert!(db.fts().search_titles("", 10).unwrap().is_empty());
+    }
 
     #[test]
     fn test_index_and_search() {
