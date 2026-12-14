@@ -59,47 +59,37 @@ pub fn run(vault: &Vault, action: NoteCommands, output: &Output) -> Result<()> {
         }
 
         NoteCommands::Show { note, meta } => {
-            match actions::note_get(
+            let n = actions::note_get(
                 vault,
                 NoteGetArgs {
                     identifier: note.clone(),
                 },
-            ) {
-                Ok(n) => {
-                    if output.is_json() {
-                        output.data(&n);
-                    } else {
-                        HumanOutput::note_header(&n.title, &n.slug);
-                        if meta {
-                            HumanOutput::stat("Type", n.note_type);
-                            HumanOutput::stat("Created", &n.created_at);
-                            HumanOutput::stat("Updated", &n.updated_at);
-                            println!();
-                        }
-                        HumanOutput::tags(&n.tags);
-                        if !n.tags.is_empty() {
-                            println!();
-                        }
-                        println!("{}", n.content);
-                    }
+            )?;
+            if output.is_json() {
+                output.data(&n);
+            } else {
+                HumanOutput::note_header(&n.title, &n.slug);
+                if meta {
+                    HumanOutput::stat("Type", n.note_type);
+                    HumanOutput::stat("Created", &n.created_at);
+                    HumanOutput::stat("Updated", &n.updated_at);
+                    println!();
                 }
-                Err(_) => output.error(&format!("Note not found: {}", note)),
+                HumanOutput::tags(&n.tags);
+                if !n.tags.is_empty() {
+                    println!();
+                }
+                println!("{}", n.content);
             }
         }
 
         NoteCommands::Edit { note } => {
-            let n = match actions::note_get(
+            let n = actions::note_get(
                 vault,
                 NoteGetArgs {
                     identifier: note.clone(),
                 },
-            ) {
-                Ok(n) => n,
-                Err(_) => {
-                    output.error(&format!("Note not found: {}", note));
-                    return Ok(());
-                }
-            };
+            )?;
 
             let editor = resolve_editor()?;
             let temp_path = std::env::temp_dir().join(format!("zkb-{}.md", n.slug));
@@ -131,6 +121,7 @@ pub fn run(vault: &Vault, action: NoteCommands, output: &Output) -> Result<()> {
 
         NoteCommands::Delete { note, force } => {
             if !force && !output.is_json() {
+                crate::confirm::require_tty("note delete")?;
                 print!("Delete note '{}'? [y/N] ", note);
                 use std::io::Write;
                 std::io::stdout().flush()?;
@@ -151,7 +142,7 @@ pub fn run(vault: &Vault, action: NoteCommands, output: &Output) -> Result<()> {
             if result.deleted {
                 output.success(&format!("Deleted note: {}", note));
             } else {
-                output.error(&format!("Note not found: {}", note));
+                return Err(crate::error::CliError::not_found("note", &note).into());
             }
         }
 

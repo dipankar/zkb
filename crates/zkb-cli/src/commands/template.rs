@@ -133,7 +133,7 @@ pub fn run(vault: &Vault, action: TemplateCommands, output: &Output) -> Result<(
                     println!("{}", t.body);
                 }
             }
-            None => output.error(&format!("Template not found: {}", name)),
+            None => return Err(crate::error::CliError::not_found("template", &name).into()),
         },
 
         TemplateCommands::Create {
@@ -169,7 +169,7 @@ pub fn run(vault: &Vault, action: TemplateCommands, output: &Output) -> Result<(
             var,
         } => {
             let resolved = resolve(&service, &template)?
-                .ok_or_else(|| anyhow::anyhow!("Template not found: {}", template))?;
+                .ok_or_else(|| crate::error::CliError::not_found("template", &template))?;
 
             let mut variables = HashMap::new();
             for v in var {
@@ -229,7 +229,7 @@ pub fn run(vault: &Vault, action: TemplateCommands, output: &Output) -> Result<(
             if service.delete(&name)? {
                 output.success(&format!("Deleted template: {}", name));
             } else {
-                output.error(&format!("Template not found: {}", name));
+                return Err(crate::error::CliError::not_found("template", &name).into());
             }
         }
     }

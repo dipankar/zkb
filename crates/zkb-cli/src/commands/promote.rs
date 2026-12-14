@@ -25,7 +25,7 @@ pub fn run(
         if result.discarded {
             output.success(&format!("Discarded fleeting note: {}", note));
         } else {
-            output.error(&format!("Note not found: {}", note));
+            return Err(crate::error::CliError::not_found("note", &note).into());
         }
         return Ok(());
     }

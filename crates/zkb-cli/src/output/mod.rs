@@ -38,24 +38,6 @@ impl Output {
         }
     }
 
-    /// Print error message
-    pub fn error(&self, message: &str) {
-        match self.format {
-            OutputFormat::Human => eprintln!("Error: {}", message),
-            OutputFormat::Json => {
-                println!(
-                    "{}",
-                    serde_json::json!({
-                        "success": false,
-                        "error": {
-                            "message": message
-                        }
-                    })
-                );
-            }
-        }
-    }
-
     /// Print data as JSON or formatted
     pub fn data<T: serde::Serialize>(&self, data: &T) {
         match self.format {

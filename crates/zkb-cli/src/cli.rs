@@ -18,8 +18,14 @@ pub struct Cli {
     #[arg(long, env = "ZKB_ROOT", global = true)]
     pub root: Option<PathBuf>,
 
-    /// Output format
-    #[arg(short, long, default_value = "human", global = true)]
+    /// Output format (`json` for scripts and agents)
+    #[arg(
+        short,
+        long,
+        default_value = "human",
+        env = "ZKB_OUTPUT",
+        global = true
+    )]
     pub output: OutputFormat,
 
     /// Verbose logging
@@ -420,8 +426,8 @@ pub enum NoteCommands {
         /// Note slug or ID
         note: String,
 
-        /// Skip confirmation
-        #[arg(long)]
+        /// Skip confirmation (alias: --yes, -y)
+        #[arg(long, short = 'y', visible_alias = "yes")]
         force: bool,
     },
 
@@ -655,8 +661,8 @@ pub enum AttachCommands {
         /// Attachment ID
         id: String,
 
-        /// Skip confirmation
-        #[arg(long)]
+        /// Skip confirmation (alias: --yes, -y)
+        #[arg(long, short = 'y', visible_alias = "yes")]
         force: bool,
     },
 }

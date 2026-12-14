@@ -177,7 +177,7 @@ zkb -T <tenant> note delete <NOTE> [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--force` | Skip confirmation prompt |
+| `-y, --yes`, `--force` | Skip confirmation prompt (required when stdin is not a terminal) |
 
 ### Examples
 

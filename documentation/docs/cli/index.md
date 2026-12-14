@@ -14,11 +14,12 @@ These options apply to all commands:
 
 | Option | Description |
 |--------|-------------|
-| `-T, --tenant <TENANT>` | Tenant name to operate on |
-| `-o, --output <FORMAT>` | Output format: `human` or `json` (default: `human`) |
-| `-V, --verbose` | Enable debug logging |
-| `--help` | Show help information |
-| `--version` | Show version |
+| `-T, --tenant <TENANT>` | Tenant name to operate on (env: `ZKB_TENANT`) |
+| `--root <PATH>` | Root directory for the tenant registry (env: `ZKB_ROOT`, default `~/.zkb/`) |
+| `-o, --output <FORMAT>` | Output format: `human` or `json` (env: `ZKB_OUTPUT`, default: `human`) |
+| `--verbose` | Enable debug logging (written to stderr) |
+| `-h, --help` | Show help information |
+| `-V, --version` | Show version |
 
 ## Commands
 
@@ -109,12 +110,45 @@ zkb -T my-kb --output json note list
 }
 ```
 
+In JSON mode stdout carries only the result object; warnings, logs and
+errors go to stderr. Set `ZKB_OUTPUT=json` to make JSON the default for a
+script or agent session.
+
+### Errors
+
+On failure nothing is written to stdout. In JSON mode stderr receives one
+object with a stable `code`, a human-readable `message`, and (when there is
+a useful next step) a `hint`:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "note_not_found",
+    "message": "note not found: my-note"
+  }
+}
+```
+
+Usage errors from argument parsing (unknown flag, missing argument) use the
+same shape with `"code": "usage_error"` when `-o json` or `ZKB_OUTPUT=json`
+is set. In human mode errors print as `Error: ...` (plus `Hint: ...`) on
+stderr.
+
 ## Exit Codes
 
-| Code | Meaning |
-|------|---------|
-| 0 | Success |
-| 1 | Error |
+| Code | Meaning | Example `code` values |
+|------|---------|-----------------------|
+| 0 | Success | |
+| 1 | General error (database, I/O, conflicts) | `error`, `database_error`, `already_exists`, `mirror_drift`, `git_conflict` |
+| 2 | Usage error: invalid arguments or input | `usage_error`, `invalid_input` |
+| 3 | Setup/config error: no tenant, unknown tenant, S3 configuration or credentials | `tenant_required`, `tenant_not_found`, `backup_config_error`, `remote_auth_error` |
+| 4 | Not found: note, template, tag, attachment, backup | `note_not_found`, `template_not_found`, `not_found` |
+| 5 | Busy: another process holds the vault write lock or the database lock; retry shortly | `vault_locked`, `database_busy` |
+| 6 | Network / remote storage error (S3 backup), after automatic retries | `remote_error` |
+
+Commands that ask for confirmation (`note delete`, `attach delete`) refuse
+with exit code 2 when stdin is not a terminal; pass `--yes` (or `--force`).
 
 ## Examples
 

@@ -111,9 +111,10 @@ fn parse_strategy(s: &str) -> Result<GitReconcileStrategy> {
         "report" => Ok(GitReconcileStrategy::Report),
         "import" => Ok(GitReconcileStrategy::Import),
         "overwrite" => Ok(GitReconcileStrategy::Overwrite),
-        other => Err(anyhow::anyhow!(
+        other => Err(crate::error::CliError::usage(format!(
             "unknown strategy '{}': expected report | import | overwrite",
             other
-        )),
+        ))
+        .into()),
     }
 }

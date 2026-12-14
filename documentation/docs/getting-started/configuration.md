@@ -64,6 +64,7 @@ These options apply to all commands:
 |----------|-------------|
 | `ZKB_TENANT` | Default tenant name (avoids passing `-T` on every command) |
 | `ZKB_ROOT` | Root directory for tenant registry (default: `~/.zkb/`) |
+| `ZKB_OUTPUT` | Default output format (`human` or `json`); `-o` overrides it |
 | `EDITOR` | Editor for `zkb note create -e` and `zkb note edit` (default: `vi`) |
 
 Set `ZKB_TENANT` to avoid repeating the tenant flag:

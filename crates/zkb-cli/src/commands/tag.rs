@@ -83,16 +83,18 @@ pub fn run(vault: &Vault, action: TagCommands, output: &Output) -> Result<()> {
             if result.renamed {
                 output.success(&format!("Renamed tag #{} to #{}", old, new));
             } else {
-                output.error(&format!("Tag not found: #{}", old));
+                return Err(crate::error::CliError::not_found("tag", &format!("#{}", old)).into());
             }
         }
 
         TagCommands::Delete { tag } => {
-            // No action; direct accessor.
+            // No action; direct accessor. Take the vault write lock like
+            // every other mutation.
+            let _guard = vault.lock_for_write()?;
             if vault.db().tags().delete(&tag)? {
                 output.success(&format!("Deleted tag #{}", tag));
             } else {
-                output.error(&format!("Tag not found: #{}", tag));
+                return Err(crate::error::CliError::not_found("tag", &format!("#{}", tag)).into());
             }
         }
     }

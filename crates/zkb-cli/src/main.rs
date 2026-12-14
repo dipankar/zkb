@@ -1,24 +1,89 @@
 //! zkb - Zettelkasten Knowledge Base CLI
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::Parser;
 
 mod cli;
 mod commands;
+mod confirm;
+mod error;
 mod output;
 
-use cli::{Cli, Commands};
+use cli::{Cli, Commands, OutputFormat};
+use error::{CliError, Exit};
 use output::Output;
 use zkb_lib::zkb_storage::{TenantRegistry, Vault, resolve_root};
 
 #[tokio::main]
-async fn main() -> Result<()> {
-    let cli = Cli::parse();
+async fn main() {
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(e) => exit_on_parse_error(e),
+    };
+    let json = matches!(cli.output, OutputFormat::Json);
+    if let Err(err) = run(cli).await {
+        let classified = error::classify(&err);
+        std::process::exit(error::report(&classified, json));
+    }
+}
 
-    // Setup logging
+/// Clap errors: help/version keep clap's own output and exit code. Usage
+/// errors become the JSON error object (exit 2) when JSON output was asked
+/// for, so agents can parse them like any other failure.
+fn exit_on_parse_error(e: clap::Error) -> ! {
+    use clap::error::ErrorKind;
+    let is_usage_error = !matches!(
+        e.kind(),
+        ErrorKind::DisplayHelp
+            | ErrorKind::DisplayVersion
+            | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+    );
+    if is_usage_error && json_requested(std::env::args().skip(1), std::env::var("ZKB_OUTPUT").ok())
+    {
+        let message = e.kind().to_string();
+        let detail = e.to_string();
+        let detail = detail
+            .lines()
+            .next()
+            .unwrap_or(&message)
+            .trim_start_matches("error: ");
+        let err = CliError::new(Exit::Usage, "usage_error", detail)
+            .with_hint("run `zkb --help` or `zkb <command> --help`");
+        std::process::exit(error::report(&err, true));
+    }
+    e.exit()
+}
+
+/// Best-effort detection of `-o json` / `--output json` / `--output=json` /
+/// `ZKB_OUTPUT=json` before clap has successfully parsed the arguments.
+fn json_requested(args: impl Iterator<Item = String>, env: Option<String>) -> bool {
+    let mut args = args.peekable();
+    let mut from_args = None;
+    while let Some(arg) = args.next() {
+        let value = match arg.as_str() {
+            "-o" | "--output" => args.peek().cloned(),
+            _ => arg
+                .strip_prefix("--output=")
+                .or_else(|| arg.strip_prefix("-o"))
+                .filter(|v| !v.is_empty())
+                .map(|v| v.trim_start_matches('=').to_string()),
+        };
+        if let Some(v) = value {
+            from_args = Some(v);
+        }
+    }
+    from_args
+        .or(env)
+        .is_some_and(|v| v.eq_ignore_ascii_case("json"))
+}
+
+async fn run(cli: Cli) -> Result<()> {
+    // Setup logging. Logs go to stderr: stdout carries only results (and the
+    // MCP protocol, for `zkb mcp`).
     if cli.verbose {
         tracing_subscriber::fmt()
             .with_env_filter("zkb=debug")
+            .with_writer(std::io::stderr)
             .init();
     }
 
@@ -74,13 +139,12 @@ async fn main() -> Result<()> {
         }
 
         Commands::Backup { action } => {
-            let tenant_name = cli
-                .tenant
-                .as_ref()
-                .ok_or_else(|| anyhow::anyhow!("Backup requires --tenant/-T flag"))?;
+            let tenant_name = cli.tenant.as_ref().ok_or_else(tenant_required)?;
             let root = resolve_root(cli.root.as_deref())?;
             let registry = TenantRegistry::open(&root)?;
-            let vault = registry.open_vault(tenant_name)?;
+            let vault = registry
+                .open_vault(tenant_name)
+                .with_context(|| format!("opening tenant '{tenant_name}'"))?;
             commands::backup::run(&vault, tenant_name, &registry, action, &output).await?;
         }
 
@@ -94,19 +158,23 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
+fn tenant_required() -> CliError {
+    CliError::new(
+        Exit::Config,
+        "tenant_required",
+        "no tenant given: pass --tenant/-T <name> or set ZKB_TENANT",
+    )
+    .with_hint("list tenants with `zkb tenant list`; create one with `zkb tenant create <name>`")
+}
+
 /// Resolve vault from --tenant flag via registry
 fn resolve_vault(cli: &Cli) -> Result<Vault> {
-    let tenant_name = cli
-        .tenant
-        .as_ref()
-        .ok_or_else(|| anyhow::anyhow!("Required: --tenant/-T <name> or ZKB_TENANT env var"))?;
-    let root = resolve_root(cli.root.as_deref())
-        .map_err(|e| anyhow::anyhow!("Failed to resolve root: {}", e))?;
-    let registry = TenantRegistry::open(&root)
-        .map_err(|e| anyhow::anyhow!("Failed to open registry: {}", e))?;
+    let tenant_name = cli.tenant.as_ref().ok_or_else(tenant_required)?;
+    let root = resolve_root(cli.root.as_deref()).context("resolving the zkb root directory")?;
+    let registry = TenantRegistry::open(&root).context("opening the tenant registry")?;
     registry
         .open_vault(tenant_name)
-        .map_err(|e| anyhow::anyhow!("Failed to open tenant '{}': {}", tenant_name, e))
+        .with_context(|| format!("opening tenant '{tenant_name}'"))
 }
 
 /// Dispatch commands that require an open vault
@@ -223,4 +291,28 @@ async fn dispatch_vault_command(command: Commands, vault: Vault, output: &Output
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::json_requested;
+
+    fn args(list: &[&str]) -> impl Iterator<Item = String> {
+        list.iter()
+            .map(|s| s.to_string())
+            .collect::<Vec<_>>()
+            .into_iter()
+    }
+
+    #[test]
+    fn detects_json_output_before_parsing() {
+        assert!(json_requested(args(&["-o", "json", "bogus"]), None));
+        assert!(json_requested(args(&["--output", "json"]), None));
+        assert!(json_requested(args(&["--output=json"]), None));
+        assert!(json_requested(args(&["-ojson"]), None));
+        assert!(json_requested(args(&["note"]), Some("json".into())));
+        assert!(!json_requested(args(&["note"]), None));
+        // Explicit flag beats the environment.
+        assert!(!json_requested(args(&["-o", "human"]), Some("json".into())));
+    }
 }

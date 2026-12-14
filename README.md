@@ -195,12 +195,14 @@ zkb mcp                                    # MCP server (stdio)
 ```
 zkb -T <tenant> git status                     # branch, commit, drift and conflict counts
 zkb -T <tenant> git reconcile [--strategy import|overwrite|report]   # after checkout/merge/pull
-zkb -T <tenant> sync-mirror                    # report drifted slugs
+zkb -T <tenant> sync-mirror                    # report drifted, stale, missing and orphaned files
 zkb -T <tenant> sync-mirror --strategy overwrite   # discard hand-edits, restore canonical
 zkb -T <tenant> sync-mirror --strategy import      # promote hand-edits into SQLite
 ```
 
-When a user or agent hand-edits `<vault>/notes/<slug>.md` directly, the BLAKE3 checksum tracked in `mirror.state` no longer matches the on-disk file. `sync-mirror` lets the caller pick a reconciliation policy in bulk before triggering further library writes.
+When a user or agent hand-edits `<vault>/notes/<slug>.md` directly, the BLAKE3 checksum tracked in `mirror.state` no longer matches the on-disk file. `sync-mirror` lets the caller pick a reconciliation policy in bulk before triggering further library writes. It also reports files that have fallen behind SQLite (`stale`, `missing`) and `.md` files with no note behind them (`orphaned`, never deleted); both `overwrite` and `import` re-render stale and missing files from SQLite.
+
+With `-o json` (or `ZKB_OUTPUT=json`), errors are a single JSON object on stderr with a stable `code`, and exit codes are documented: 2 usage, 3 setup/config, 4 not found, 5 vault busy (retry), 6 network. See the [CLI overview](documentation/docs/cli/index.md#exit-codes).
 
 ### Claude Code skill
 ```

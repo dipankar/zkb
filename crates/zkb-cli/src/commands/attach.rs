@@ -125,6 +125,7 @@ pub fn run(vault: &Vault, action: AttachCommands, output: &Output) -> Result<()>
 
         AttachCommands::Delete { id, force } => {
             if !force && !output.is_json() {
+                crate::confirm::require_tty("attach delete")?;
                 print!("Delete attachment '{}'? [y/N] ", id);
                 use std::io::Write;
                 std::io::stdout().flush()?;
@@ -144,7 +145,7 @@ pub fn run(vault: &Vault, action: AttachCommands, output: &Output) -> Result<()>
                     output.success(&format!("Deleted attachment {}", id));
                 }
             } else {
-                output.error(&format!("Attachment not found: {}", id));
+                return Err(crate::error::CliError::not_found("attachment", &id).into());
             }
         }
     }

@@ -48,9 +48,13 @@ pub fn run(registry: &TenantRegistry, action: TenantCommands, output: &Output) -
         }
 
         TenantCommands::Info { name } => {
-            let tenant = registry
-                .get_tenant(&name)?
-                .ok_or_else(|| anyhow::anyhow!("Tenant not found: {}", name))?;
+            let tenant = registry.get_tenant(&name)?.ok_or_else(|| {
+                crate::error::CliError::new(
+                    crate::error::Exit::NotFound,
+                    "tenant_not_found",
+                    format!("Tenant not found: {}", name),
+                )
+            })?;
 
             if output.is_json() {
                 output.data(&tenant);

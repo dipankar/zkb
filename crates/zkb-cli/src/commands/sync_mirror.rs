@@ -77,9 +77,10 @@ fn parse_strategy(s: &str) -> Result<SyncStrategy> {
         "report" => Ok(SyncStrategy::Report),
         "overwrite" => Ok(SyncStrategy::Overwrite),
         "import" => Ok(SyncStrategy::Import),
-        other => Err(anyhow::anyhow!(
+        other => Err(crate::error::CliError::usage(format!(
             "unknown strategy '{}': expected report | overwrite | import",
             other
-        )),
+        ))
+        .into()),
     }
 }

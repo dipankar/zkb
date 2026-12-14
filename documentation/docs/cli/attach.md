@@ -213,7 +213,7 @@ zkb -T <tenant> attach delete <ID> [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--force` | Skip confirmation prompt |
+| `-y, --yes`, `--force` | Skip confirmation prompt (required when stdin is not a terminal) |
 
 ### Examples
 

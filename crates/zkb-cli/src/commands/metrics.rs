@@ -43,7 +43,7 @@ pub fn run(vault: &Vault, action: MetricsCommands, output: &Output) -> Result<()
                         println!("  Cluster:    {}", c);
                     }
                 }
-                None => output.error(&format!("Note not found: {}", note)),
+                None => return Err(crate::error::CliError::not_found("note", &note).into()),
             }
         }
     }

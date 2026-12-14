@@ -22,9 +22,6 @@ pub fn run(path: &Path, output: &Output) -> Result<()> {
             }
             Ok(())
         }
-        Err(e) => {
-            output.error(&e.to_string());
-            Err(anyhow::anyhow!(e))
-        }
+        Err(e) => Err(e.into()),
     }
 }

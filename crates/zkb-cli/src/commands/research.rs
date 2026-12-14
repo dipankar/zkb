@@ -1,6 +1,6 @@
 //! Research workflow command implementations
 
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use zkb_lib::zkb_core::research::{ResearchStatus, SourceMetadata};
 use zkb_lib::zkb_notes::ResearchService;
 use zkb_lib::zkb_storage::Vault;
@@ -13,7 +13,7 @@ pub fn run(vault: &Vault, action: ResearchCommands, output: &Output) -> Result<(
 
     match action {
         ResearchCommands::Status { note, status } => {
-            let status: ResearchStatus = status.parse().map_err(|e: String| anyhow!(e))?;
+            let status: ResearchStatus = status.parse().map_err(crate::error::CliError::usage)?;
 
             let meta = service.set_status(&note, status)?;
 
@@ -62,7 +62,8 @@ pub fn run(vault: &Vault, action: ResearchCommands, output: &Output) -> Result<(
             let notes = if archived {
                 service.list_archived()?
             } else if let Some(status_str) = status {
-                let status: ResearchStatus = status_str.parse().map_err(|e: String| anyhow!(e))?;
+                let status: ResearchStatus =
+                    status_str.parse().map_err(crate::error::CliError::usage)?;
                 service.list_by_status(status)?
             } else {
                 // Default to showing all unread
