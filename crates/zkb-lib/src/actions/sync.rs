@@ -36,6 +36,15 @@ pub struct SyncMirrorOutput {
     pub drifted: Vec<String>,
     /// Slugs successfully reconciled (empty for `Report`).
     pub reconciled: Vec<String>,
+    /// Notes whose mirror file is untouched but older than SQLite.
+    #[serde(default)]
+    pub stale: Vec<String>,
+    /// Notes in SQLite with no mirror file.
+    #[serde(default)]
+    pub missing: Vec<String>,
+    /// `notes/<slug>.md` files with no matching note. Reported only, never deleted.
+    #[serde(default)]
+    pub orphaned: Vec<String>,
     /// Slugs where reconciliation failed, paired with the error message.
     pub errors: Vec<(String, String)>,
 }
@@ -49,51 +58,50 @@ pub fn sync_mirror(vault: &zkb_storage::Vault, args: SyncMirrorArgs) -> Result<S
             return Ok(SyncMirrorOutput {
                 strategy: format!("{:?}", strategy).to_lowercase(),
                 drifted: Vec::new(),
+                stale: Vec::new(),
+                missing: Vec::new(),
+                orphaned: Vec::new(),
                 reconciled: Vec::new(),
                 errors: Vec::new(),
             });
         }
     };
 
+    // Hold the vault write lock for the whole reconciliation so no other
+    // writer changes notes between drift detection and repair.
+    let _write_guard = vault.lock_for_write()?;
+    let svc = NoteService::new(vault);
     let drifted = mirror.detect_drift()?;
+    let audit = svc.mirror_audit()?;
     let mut reconciled = Vec::new();
     let mut errors: Vec<(String, String)> = Vec::new();
+
+    // Stale and missing files carry no hand-edits, so SQLite wins for both
+    // `overwrite` and `import`.
+    let rewrite =
+        |slug: &String, reconciled: &mut Vec<String>, errors: &mut Vec<(String, String)>| match svc
+            .rewrite_mirror(slug)
+        {
+            Ok(true) => reconciled.push(slug.clone()),
+            Ok(false) => errors.push((slug.clone(), "note absent in SQLite".into())),
+            Err(e) => errors.push((slug.clone(), e.to_string())),
+        };
 
     match strategy {
         SyncStrategy::Report => { /* enumerate only */ }
 
         SyncStrategy::Overwrite => {
-            // For each drifted slug, fetch canonical content from SQLite and
-            // re-emit. NoteService::update is the cleanest way to trigger a
-            // mirror rewrite while keeping the lock + transaction invariants.
-            let svc = NoteService::new(vault);
-            for slug in &drifted {
-                let note = match svc.get(slug) {
-                    Ok(Some(n)) => n,
-                    Ok(None) => {
-                        errors.push((slug.clone(), "note absent in SQLite".into()));
-                        continue;
-                    }
-                    Err(e) => {
-                        errors.push((slug.clone(), e.to_string()));
-                        continue;
-                    }
-                };
-                // No-op update — the service will re-emit the mirror file
-                // from canonical content.
-                let req = UpdateNoteRequest {
-                    content: Some(note.content.clone()),
-                    ..Default::default()
-                };
-                match svc.update(slug, req) {
-                    Ok(_) => reconciled.push(slug.clone()),
-                    Err(e) => errors.push((slug.clone(), e.to_string())),
-                }
+            // Re-emit each drifted file from canonical SQLite content without
+            // touching SQLite (no `updated_at` bump).
+            for slug in drifted.iter().chain(&audit.stale).chain(&audit.missing) {
+                rewrite(slug, &mut reconciled, &mut errors);
             }
         }
 
         SyncStrategy::Import => {
-            let svc = NoteService::new(vault);
+            for slug in audit.stale.iter().chain(&audit.missing) {
+                rewrite(slug, &mut reconciled, &mut errors);
+            }
             for slug in &drifted {
                 let body = match mirror.read_file(slug) {
                     Ok(Some((_yaml, body))) => body,
@@ -130,6 +138,9 @@ pub fn sync_mirror(vault: &zkb_storage::Vault, args: SyncMirrorArgs) -> Result<S
         }
         .to_string(),
         drifted,
+        stale: audit.stale,
+        missing: audit.missing,
+        orphaned: audit.orphaned,
         reconciled,
         errors,
     })

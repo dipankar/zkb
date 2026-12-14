@@ -24,12 +24,30 @@ pub fn run(vault: Vault, strategy: &str, output: &Output) -> Result<()> {
         output.data(&result);
     } else {
         println!(
-            "Strategy: {}    Drifted: {}    Reconciled: {}    Errors: {}",
+            "Strategy: {}    Drifted: {}    Stale: {}    Missing: {}    Orphaned: {}    Reconciled: {}    Errors: {}",
             result.strategy,
             result.drifted.len(),
+            result.stale.len(),
+            result.missing.len(),
+            result.orphaned.len(),
             result.reconciled.len(),
             result.errors.len(),
         );
+        for (label, slugs) in [
+            ("Stale (mirror behind SQLite)", &result.stale),
+            ("Missing mirror files", &result.missing),
+            (
+                "Orphaned mirror files (no note; left in place)",
+                &result.orphaned,
+            ),
+        ] {
+            if !slugs.is_empty() {
+                println!("\n{label}:");
+                for slug in slugs {
+                    println!("    {slug}");
+                }
+            }
+        }
         if !result.drifted.is_empty() {
             println!("\nDrifted slugs:");
             for slug in &result.drifted {
