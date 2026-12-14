@@ -11,7 +11,7 @@ zkb -T <tenant> synthesize <SUBCOMMAND>
 ## Subcommands
 
 - [agenda](#agenda) - Generate a review agenda
-- [gaps](#gaps) - Find knowledge gaps
+- [gaps](#gaps) - Find notes that share tags but are not linked
 - [transitive](#transitive) - Discover transitive connections
 - [walk](#walk) - Random walk through the graph
 - [tags](#tags) - Analyze tag co-occurrence
@@ -79,7 +79,7 @@ Review Agenda
 
 ## gaps
 
-Find knowledge gaps by analyzing the structure of your notes.
+Find pairs of notes that share tags but are not linked to each other.
 
 ### Synopsis
 
@@ -91,47 +91,32 @@ zkb -T <tenant> synthesize gaps [OPTIONS]
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| `-l, --limit <N>` | Maximum results | 10 |
+| `--min-tags <N>` | Minimum number of shared tags for a pair to be suggested | 2 |
 
 ### Description
 
-The gaps command identifies areas where your knowledge base may be incomplete:
-
-- Tags with few notes that could use more coverage
-- Clusters of notes with weak interconnections
-- Topics referenced in content but lacking dedicated notes
-- Broken citations or missing literature notes
+For every pair of notes that share at least `--min-tags` tags and have no
+direct link in either direction, suggests a connection. Use it to find
+links worth writing.
 
 ### Examples
 
 ```bash
-# Find knowledge gaps
 zkb -T my-kb synthesize gaps
-
-# Top 5 gaps
-zkb -T my-kb synthesize gaps --limit 5
-
-# JSON output
+zkb -T my-kb synthesize gaps --min-tags 3
 zkb -T my-kb --output json synthesize gaps
 ```
 
 ### Output
 
 ```
-Knowledge Gaps
-==============
+=== Semantic Gap Suggestions ===
 
-1. Tag "distributed-systems" has 2 notes but 8 references in other notes
-   Suggestion: Create more notes on this topic
-
-2. "Consensus algorithms" referenced in 3 notes but no dedicated note exists
-   Suggestion: Create a permanent note on this topic
-
-3. Cluster around "machine-learning" has low internal connectivity (0.3)
-   Suggestion: Add links between related ML notes
-
-3 gaps identified
+  fourth <-> fifth
+    Reason: 2 shared tags but no direct link
 ```
+
+When nothing qualifies: `No semantic gaps found.`
 
 ---
 

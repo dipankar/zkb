@@ -72,6 +72,17 @@ docker build --target cli -t zkb .
 docker run --rm zkb --help
 ```
 
+Both images keep the tenant registry and vaults under `/data` (`ZKB_ROOT=/data`). The server image runs `zkb serve --bind 0.0.0.0` and needs an existing tenant named by `ZKB_TENANT`:
+
+```bash
+docker build --target server -t zkb-server .
+docker volume create zkb-data
+docker run --rm -v zkb-data:/data --entrypoint zkb zkb-server tenant create my-kb
+docker run --rm -v zkb-data:/data -e ZKB_TENANT=my-kb -p 3847:3847 zkb-server
+```
+
+The REST API has no authentication; only publish the port where that is acceptable.
+
 ### Verify installation
 
 ```bash

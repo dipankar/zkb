@@ -46,8 +46,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libssl3 \
     && rm -rf /var/lib/apt/lists/*
 
-# Create non-root user
-RUN useradd -m -u 1000 -s /bin/sh zkb
+# Create non-root user and a data directory it owns. The tenant registry
+# and vaults live under /data (mount a volume there to persist them).
+RUN useradd -m -u 1000 -s /bin/sh zkb \
+    && mkdir -p /data && chown zkb:zkb /data
+ENV ZKB_ROOT=/data
 
 WORKDIR /data
 
@@ -60,7 +63,9 @@ EXPOSE 3847
 USER zkb
 
 ENTRYPOINT ["/usr/local/bin/zkb"]
-CMD ["serve"]
+# `serve` binds to 127.0.0.1 by default, which is unreachable from outside a
+# container. Requires an existing tenant, selected with ZKB_TENANT.
+CMD ["serve", "--bind", "0.0.0.0"]
 
 # =============================================================================
 # Runtime stage — CLI (optional, can be used separately)
@@ -72,7 +77,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libssl3 \
     && rm -rf /var/lib/apt/lists/*
 
-RUN useradd -m -u 1000 -s /bin/sh zkb
+RUN useradd -m -u 1000 -s /bin/sh zkb \
+    && mkdir -p /data && chown zkb:zkb /data
+ENV ZKB_ROOT=/data
 
 WORKDIR /data
 
