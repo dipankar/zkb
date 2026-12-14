@@ -5,7 +5,10 @@
 //! cross-process write lock around mutations (see `zkb-storage`'s storage
 //! contract).
 
-#![warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg_attr(
+    not(test),
+    warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
 
 pub mod attachment;
 pub mod crud;

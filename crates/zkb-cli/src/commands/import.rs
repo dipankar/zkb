@@ -3,7 +3,6 @@
 use std::path::Path;
 
 use anyhow::Result;
-use indicatif::{ProgressBar, ProgressStyle};
 
 use zkb_lib::zkb_notes::import::ImportService;
 use zkb_lib::zkb_storage::Vault;

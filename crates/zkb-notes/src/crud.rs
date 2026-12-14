@@ -252,7 +252,7 @@ impl<'a> NoteService<'a> {
             // Insert tags
             for tag in &tags {
                 let tag_id = self.vault.db().tags().get_or_create(tag)?;
-                self.vault.db().tags().link_note(&id.to_string(), tag_id)?;
+                self.vault.db().tags().link_note(id.as_ref(), tag_id)?;
             }
 
             // Insert links
@@ -280,15 +280,13 @@ impl<'a> NoteService<'a> {
             self.vault
                 .db()
                 .links()
-                .resolve_pending(slug.as_str(), &id.to_string())?;
+                .resolve_pending(slug.as_str(), id.as_ref())?;
 
             // Index for full-text search
-            self.vault.db().fts().index(
-                &id.to_string(),
-                &request.title,
-                &request.content,
-                &tags,
-            )?;
+            self.vault
+                .db()
+                .fts()
+                .index(id.as_ref(), &request.title, &request.content, &tags)?;
             Ok(())
         })?;
 
@@ -458,20 +456,20 @@ impl<'a> NoteService<'a> {
             self.vault
                 .db()
                 .tags()
-                .clear_note_tags(&existing.meta.id.to_string())?;
+                .clear_note_tags(existing.meta.id.as_ref())?;
             for tag in &tags {
                 let tag_id = self.vault.db().tags().get_or_create(tag)?;
                 self.vault
                     .db()
                     .tags()
-                    .link_note(&existing.meta.id.to_string(), tag_id)?;
+                    .link_note(existing.meta.id.as_ref(), tag_id)?;
             }
 
             // Update links
             self.vault
                 .db()
                 .links()
-                .delete_from_source(&existing.meta.id.to_string())?;
+                .delete_from_source(existing.meta.id.as_ref())?;
             for link in &wikilinks {
                 let link_record = LinkRecord {
                     id: None,
@@ -496,12 +494,12 @@ impl<'a> NoteService<'a> {
             self.vault
                 .db()
                 .fts()
-                .index(&existing.meta.id.to_string(), &title, &content, &tags)?;
+                .index(existing.meta.id.as_ref(), &title, &content, &tags)?;
             Ok(())
         })?;
 
         let updated = self
-            .get(&existing.meta.id.to_string())?
+            .get(existing.meta.id.as_ref())?
             .ok_or_else(|| NotesError::NoteNotFound(identifier.to_string()))?;
 
         // Re-emit the mirror file. Hand-edits between writes are tolerated:

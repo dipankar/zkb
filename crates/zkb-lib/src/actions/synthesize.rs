@@ -9,7 +9,7 @@ use zkb_core::metrics::{
 };
 use zkb_synthesis::synthesis::SynthesisService;
 
-use crate::{Result, Zkb};
+use crate::Result;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct SynthesizeAgendaArgs {}

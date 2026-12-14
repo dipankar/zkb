@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use zkb_notes::crud::{CreateNoteRequest, NoteService, UpdateNoteRequest};
 use zkb_storage::Vault;
 
-use crate::error::{GitError, GitResult};
+use crate::error::GitResult;
 
 /// Report from a full vault rebuild.
 #[derive(Debug, Clone, Default)]

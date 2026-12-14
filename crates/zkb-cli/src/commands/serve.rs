@@ -48,7 +48,7 @@ pub async fn run(
     println!("  GET    /api/stats       - Vault statistics");
     println!();
 
-    let origins_ref = origins.as_ref().map(|v| v.as_slice());
+    let origins_ref = origins.as_deref();
     run_server(vault, bind, port, origins_ref).await?;
 
     Ok(())

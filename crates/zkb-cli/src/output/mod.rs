@@ -1,12 +1,10 @@
 //! Output formatting
 
 mod human;
-mod json;
 
 use crate::cli::OutputFormat;
 
 pub use human::HumanOutput;
-pub use json::JsonOutput;
 
 /// Output handler
 pub struct Output {

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use zkb_notes::daily::{DailyNote, DailyService};
 
-use crate::{Error, Result, Zkb};
+use crate::{Error, Result};
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct DailyArgs {

@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use zkb_storage::vault::VaultStats;
 
-use crate::{Result, Zkb};
+use crate::Result;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct StatsOutput {

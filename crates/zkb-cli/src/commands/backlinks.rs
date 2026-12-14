@@ -24,10 +24,8 @@ pub fn run(vault: &Vault, note: &str, with_context: bool, output: &Output) -> Re
         } else {
             for backlink in &result.backlinks {
                 println!("  {} - {}", backlink.source_slug, backlink.source_title);
-                if with_context {
-                    if let Some(ctx) = &backlink.context {
-                        println!("    > {}", ctx.trim());
-                    }
+                if with_context && let Some(ctx) = &backlink.context {
+                    println!("    > {}", ctx.trim());
                 }
             }
         }

@@ -187,7 +187,7 @@ impl<'a> Sequences<'a> {
 
 /// Helper function to create Sequences from Database
 impl super::Database {
-    pub fn sequences(&self) -> Sequences {
+    pub fn sequences(&self) -> Sequences<'_> {
         Sequences::new(self.conn())
     }
 }

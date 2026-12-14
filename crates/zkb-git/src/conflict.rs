@@ -8,8 +8,12 @@ use regex::Regex;
 
 use crate::error::{GitError, GitResult};
 
+// Constant patterns: a failure here is a programming error caught by tests.
+#[allow(clippy::unwrap_used)]
 static CONFLICT_START: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^<<<<<<<\s").unwrap());
+#[allow(clippy::unwrap_used)]
 static CONFLICT_MID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^=======\s*$").unwrap());
+#[allow(clippy::unwrap_used)]
 static CONFLICT_END: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^>>>>>>>\s").unwrap());
 
 /// Check whether a file contains git conflict markers.

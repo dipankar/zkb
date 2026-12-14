@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use zkb_core::NoteType;
 use zkb_notes::crud::{CreateNoteRequest, NoteService, NoteSummary, UpdateNoteRequest};
 
-use crate::{Error, Result, Zkb};
+use crate::{Error, Result};
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct NoteCreateArgs {

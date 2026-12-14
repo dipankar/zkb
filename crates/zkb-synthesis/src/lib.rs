@@ -5,7 +5,10 @@
 //! - [`SynthesisService`] — gaps, transitive connections, random walk, tag
 //!   co-occurrence, dangling references.
 
-#![warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg_attr(
+    not(test),
+    warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
 
 pub mod error;
 pub mod health;

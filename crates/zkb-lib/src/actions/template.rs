@@ -9,7 +9,7 @@ use zkb_notes::crud::{CreateNoteRequest, NoteService};
 use zkb_notes::templates::TemplateService;
 
 use crate::actions::note::NoteCreateOutput;
-use crate::{Error, Result, Zkb};
+use crate::{Error, Result};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TemplateRecord {

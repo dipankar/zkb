@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use zkb_core::NoteType;
 use zkb_notes::promote::PromoteService;
 
-use crate::{Error, Result, Zkb};
+use crate::{Error, Result};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct PromoteArgs {

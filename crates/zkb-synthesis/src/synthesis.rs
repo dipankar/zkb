@@ -6,9 +6,8 @@
 use std::collections::{HashMap, HashSet};
 
 use zkb_core::metrics::{
-    BridgeConnection, ClusterInfo, DanglingRef, NodeMetrics, NoteRef, RetrievalResult,
-    RetrievedNote, StaleNote, Suggestion, SuggestionType, SynthesisAgenda, TagAnalysis,
-    TagCooccurrence, WalkStep,
+    DanglingRef, NodeMetrics, NoteRef, RetrievalResult, RetrievedNote, Suggestion, SuggestionType,
+    SynthesisAgenda, TagAnalysis, TagCooccurrence, WalkStep,
 };
 use zkb_storage::Vault;
 

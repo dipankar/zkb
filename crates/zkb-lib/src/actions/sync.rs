@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use zkb_notes::crud::{NoteService, UpdateNoteRequest};
 
-use crate::{Result, Zkb};
+use crate::Result;
 
 /// What to do with each drifted slug.
 #[derive(Debug, Clone, Copy, Deserialize, Serialize)]

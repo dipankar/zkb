@@ -10,7 +10,7 @@ use crate::error::{StorageError, StorageResult};
 /// - 1: Initial schema
 /// - 2: Added link_type column for citation support
 /// - 3: SQLite-only storage (content in DB), strict Zettelkasten types,
-///       analytics tables, promotion history
+///   analytics tables, promotion history
 /// - 4: Pack file attachments (pack_offset, alt_text)
 const SCHEMA_VERSION: i32 = 4;
 

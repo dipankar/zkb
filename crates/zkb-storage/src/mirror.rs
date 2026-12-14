@@ -107,7 +107,7 @@ impl Mirror {
             fs::create_dir_all(parent)?;
         }
         let json = serde_json::to_string_pretty(state)
-            .map_err(|e| StorageError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))?;
+            .map_err(|e| StorageError::Io(std::io::Error::other(e)))?;
         atomic_write(&self.state_path, json.as_bytes())?;
         Ok(())
     }
@@ -118,7 +118,7 @@ impl Mirror {
 
     fn render(frontmatter: &MirrorFrontmatter, body: &str) -> StorageResult<String> {
         let yaml = serde_yaml::to_string(frontmatter)
-            .map_err(|e| StorageError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))?;
+            .map_err(|e| StorageError::Io(std::io::Error::other(e)))?;
         let mut out = String::with_capacity(yaml.len() + body.len() + 16);
         out.push_str("---\n");
         out.push_str(&yaml);
@@ -154,17 +154,17 @@ impl Mirror {
         if path.exists() {
             let on_disk = fs::read(&path)?;
             let actual = blake3::hash(&on_disk).to_hex().to_string();
-            if let Some(known) = state.checksums.get(&slug) {
-                if &actual != known {
-                    match drift_action {
-                        DriftAction::Abort => {
-                            return Err(StorageError::MirrorDrift {
-                                slug,
-                                path: path.clone(),
-                            });
-                        }
-                        DriftAction::Overwrite => { /* fall through, overwrite */ }
+            if let Some(known) = state.checksums.get(&slug)
+                && &actual != known
+            {
+                match drift_action {
+                    DriftAction::Abort => {
+                        return Err(StorageError::MirrorDrift {
+                            slug,
+                            path: path.clone(),
+                        });
                     }
+                    DriftAction::Overwrite => { /* fall through, overwrite */ }
                 }
             }
         }
@@ -307,16 +307,16 @@ fn split_frontmatter(raw: &str) -> (String, String) {
     let trimmed = raw
         .strip_prefix("---\n")
         .or_else(|| raw.strip_prefix("---\r\n"));
-    if let Some(rest) = trimmed {
-        if let Some(end) = rest.find("\n---") {
-            let yaml = rest[..end].to_string();
-            let body_start = end + "\n---".len();
-            let body = rest[body_start..]
-                .trim_start_matches('\n')
-                .trim_start_matches("\r\n")
-                .to_string();
-            return (yaml, body);
-        }
+    if let Some(rest) = trimmed
+        && let Some(end) = rest.find("\n---")
+    {
+        let yaml = rest[..end].to_string();
+        let body_start = end + "\n---".len();
+        let body = rest[body_start..]
+            .trim_start_matches('\n')
+            .trim_start_matches("\r\n")
+            .to_string();
+        return (yaml, body);
     }
     (String::new(), raw.to_string())
 }

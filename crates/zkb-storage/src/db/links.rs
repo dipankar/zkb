@@ -258,7 +258,7 @@ impl<'a> Links<'a> {
 
 /// Helper function to create Links from Database
 impl super::Database {
-    pub fn links(&self) -> Links {
+    pub fn links(&self) -> Links<'_> {
         Links::new(self.conn())
     }
 }

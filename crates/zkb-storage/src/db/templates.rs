@@ -158,7 +158,7 @@ impl<'a> Templates<'a> {
 
 /// Helper function to create Templates from Database
 impl super::Database {
-    pub fn templates(&self) -> Templates {
+    pub fn templates(&self) -> Templates<'_> {
         Templates::new(self.conn())
     }
 }

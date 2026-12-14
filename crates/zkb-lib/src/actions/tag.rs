@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Result, Zkb};
+use crate::Result;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TagWithCount {

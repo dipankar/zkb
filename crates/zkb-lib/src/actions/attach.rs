@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use zkb_notes::attachment::{AttachmentService, AttachmentSummary};
 
-use crate::{Result, Zkb};
+use crate::Result;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct AttachUploadArgs {

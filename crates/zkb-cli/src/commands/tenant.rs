@@ -36,7 +36,7 @@ pub fn run(registry: &TenantRegistry, action: TenantCommands, output: &Output) -
             } else if tenants.is_empty() {
                 println!("No tenants. Create one with: zkb tenant create <name>");
             } else {
-                println!("{:<20} {:<24} {}", "NAME", "CREATED", "DESCRIPTION");
+                println!("{:<20} {:<24} DESCRIPTION", "NAME", "CREATED");
                 println!("{}", "-".repeat(70));
                 for t in &tenants {
                     let desc = t.description.as_deref().unwrap_or("");

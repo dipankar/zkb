@@ -255,14 +255,14 @@ impl<'a> Tags<'a> {
 
 /// Helper function to create Tags from Database
 impl super::Database {
-    pub fn tags(&self) -> Tags {
+    pub fn tags(&self) -> Tags<'_> {
         Tags::new(self.conn())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+
     use crate::db::{Database, NoteRecord};
 
     fn setup_db() -> Database {

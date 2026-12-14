@@ -127,7 +127,7 @@ pub async fn run(
             } else if entries.is_empty() {
                 println!("No backups found for tenant '{}'.", tenant_name);
             } else {
-                println!("{:<50} {:>12} {}", "PATH", "SIZE", "MODIFIED");
+                println!("{:<50} {:>12} MODIFIED", "PATH", "SIZE");
                 println!("{}", "-".repeat(80));
                 for e in &entries {
                     let size = if e.size_bytes > 1_000_000 {

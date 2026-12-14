@@ -45,7 +45,7 @@ impl<'a> AttachmentService<'a> {
     /// Get or create the pack file for this vault
     fn pack_file(&self) -> NotesResult<zkb_storage::pack::PackFile> {
         let pack_path = self.vault.zkb_dir().join("attachments.pack");
-        zkb_storage::pack::PackFile::open(&pack_path).map_err(|e| NotesError::Storage(e))
+        zkb_storage::pack::PackFile::open(&pack_path).map_err(NotesError::Storage)
     }
 
     /// Upload a new attachment (stored in pack file)
@@ -277,7 +277,7 @@ mod tests {
 
         // Link to note
         attachment_service
-            .link_to_note(&attachment.id, &result.note.meta.id.to_string())
+            .link_to_note(&attachment.id, result.note.meta.id.as_ref())
             .unwrap();
 
         let updated = attachment_service.get(&attachment.id).unwrap().unwrap();
@@ -285,7 +285,7 @@ mod tests {
 
         // List for note
         let note_attachments = attachment_service
-            .list_for_note(&result.note.meta.id.to_string())
+            .list_for_note(result.note.meta.id.as_ref())
             .unwrap();
         assert_eq!(note_attachments.len(), 1);
     }

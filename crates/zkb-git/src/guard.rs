@@ -2,14 +2,14 @@
 //! git-aware operations.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use zkb_notes::crud::{NoteService, UpdateNoteRequest};
-use zkb_storage::{Mirror, Vault};
+use zkb_storage::Vault;
 
 use crate::context::{GitChange, GitContext};
 use crate::error::{GitError, GitResult};
-use crate::{check_file, has_conflict_markers};
+use crate::has_conflict_markers;
 
 /// Strategy for reconciling git-caused drift.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -108,12 +108,12 @@ impl<'a> GitVaultGuard<'a> {
         let changes = self.context.working_tree_changes()?;
         let changed_paths: HashSet<PathBuf> = changes
             .iter()
-            .filter_map(|c| match c {
+            .map(|c| match c {
                 GitChange::Modified(p)
                 | GitChange::Added(p)
                 | GitChange::Deleted(p)
-                | GitChange::Conflicted(p) => Some(p.clone()),
-                GitChange::Renamed { to, .. } => Some(to.clone()),
+                | GitChange::Conflicted(p) => p.clone(),
+                GitChange::Renamed { to, .. } => to.clone(),
             })
             .collect();
 
@@ -253,7 +253,7 @@ impl<'a> GitVaultGuard<'a> {
                     };
 
                     match existing_note {
-                        Some(note) => {
+                        Some(_note) => {
                             let req = UpdateNoteRequest {
                                 content: Some(body),
                                 ..Default::default()

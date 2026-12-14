@@ -141,10 +141,10 @@ impl Drop for WriteGuard {
         let mut held = registry().lock().unwrap_or_else(|e| e.into_inner());
         if let Some(entry) = held.get_mut(&self.key) {
             entry.depth -= 1;
-            if entry.depth == 0 {
-                if let Some(entry) = held.remove(&self.key) {
-                    let _ = FileExt::unlock(&entry.file);
-                }
+            if entry.depth == 0
+                && let Some(entry) = held.remove(&self.key)
+            {
+                let _ = FileExt::unlock(&entry.file);
             }
         }
     }

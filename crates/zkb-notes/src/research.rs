@@ -37,12 +37,12 @@ impl<'a> ResearchService<'a> {
             .ok_or_else(|| NotesError::NoteNotFound(identifier.to_string()))?;
 
         // Parse research metadata from note's metadata field
-        if let Some(metadata) = note.meta.metadata {
-            if let Some(research) = metadata.get("research") {
-                let research_meta: ResearchMeta = serde_json::from_value(research.clone())
-                    .map_err(|e| NotesError::Serialization(e.to_string()))?;
-                return Ok(Some(research_meta));
-            }
+        if let Some(metadata) = note.meta.metadata
+            && let Some(research) = metadata.get("research")
+        {
+            let research_meta: ResearchMeta = serde_json::from_value(research.clone())
+                .map_err(|e| NotesError::Serialization(e.to_string()))?;
+            return Ok(Some(research_meta));
         }
 
         Ok(None)
@@ -66,7 +66,7 @@ impl<'a> ResearchService<'a> {
         research_meta.transition(status);
 
         // Update note metadata
-        self.update_research_meta(&note.meta.id.to_string(), &research_meta)?;
+        self.update_research_meta(note.meta.id.as_ref(), &research_meta)?;
 
         Ok(research_meta)
     }
@@ -81,7 +81,7 @@ impl<'a> ResearchService<'a> {
         let mut research_meta = self.get_research_meta(identifier)?.unwrap_or_default();
         research_meta.archived = archived;
 
-        self.update_research_meta(&note.meta.id.to_string(), &research_meta)?;
+        self.update_research_meta(note.meta.id.as_ref(), &research_meta)?;
 
         Ok(research_meta)
     }
@@ -100,7 +100,7 @@ impl<'a> ResearchService<'a> {
         let mut research_meta = self.get_research_meta(identifier)?.unwrap_or_default();
         research_meta.source = source;
 
-        self.update_research_meta(&note.meta.id.to_string(), &research_meta)?;
+        self.update_research_meta(note.meta.id.as_ref(), &research_meta)?;
 
         Ok(research_meta)
     }
@@ -148,10 +148,10 @@ impl<'a> ResearchService<'a> {
 
         let mut result = Vec::new();
         for note_summary in response.notes {
-            if let Ok(Some(meta)) = self.get_research_meta(&note_summary.id) {
-                if meta.archived {
-                    result.push(note_summary);
-                }
+            if let Ok(Some(meta)) = self.get_research_meta(&note_summary.id)
+                && meta.archived
+            {
+                result.push(note_summary);
             }
         }
 
@@ -212,7 +212,7 @@ impl<'a> ResearchService<'a> {
             .vault
             .db()
             .links()
-            .get_citations(&note.meta.id.to_string())?;
+            .get_citations(note.meta.id.as_ref())?;
 
         let mut citations = Vec::new();
         for link in links {
@@ -354,13 +354,13 @@ mod tests {
 
         // Initially no research metadata
         let meta = research_service
-            .get_research_meta(&note.meta.slug.to_string())
+            .get_research_meta(note.meta.slug.as_ref())
             .unwrap();
         assert!(meta.is_none());
 
         // Set status to reading
         let meta = research_service
-            .set_status(&note.meta.slug.to_string(), ResearchStatus::Reading)
+            .set_status(note.meta.slug.as_ref(), ResearchStatus::Reading)
             .unwrap();
 
         assert_eq!(meta.research_status, ResearchStatus::Reading);
@@ -368,7 +368,7 @@ mod tests {
 
         // Set to processed
         let meta = research_service
-            .set_status(&note.meta.slug.to_string(), ResearchStatus::Processed)
+            .set_status(note.meta.slug.as_ref(), ResearchStatus::Processed)
             .unwrap();
 
         assert_eq!(meta.research_status, ResearchStatus::Processed);
@@ -394,13 +394,13 @@ mod tests {
 
         // Archive
         let meta = research_service
-            .set_archived(&note.meta.slug.to_string(), true)
+            .set_archived(note.meta.slug.as_ref(), true)
             .unwrap();
         assert!(meta.archived);
 
         // Unarchive
         let meta = research_service
-            .set_archived(&note.meta.slug.to_string(), false)
+            .set_archived(note.meta.slug.as_ref(), false)
             .unwrap();
         assert!(!meta.archived);
     }
@@ -433,7 +433,7 @@ mod tests {
         };
 
         let meta = research_service
-            .set_source_metadata(&note.meta.slug.to_string(), source)
+            .set_source_metadata(note.meta.slug.as_ref(), source)
             .unwrap();
 
         assert_eq!(
@@ -475,7 +475,7 @@ mod tests {
 
         // Check outgoing citations
         let citations = research_service
-            .get_citations(&analysis.meta.slug.to_string())
+            .get_citations(analysis.meta.slug.as_ref())
             .unwrap();
 
         assert_eq!(citations.len(), 1);
@@ -512,11 +512,11 @@ mod tests {
 
             if i == 1 {
                 research_service
-                    .set_status(&note.meta.slug.to_string(), ResearchStatus::Reading)
+                    .set_status(note.meta.slug.as_ref(), ResearchStatus::Reading)
                     .unwrap();
             } else if i == 2 {
                 research_service
-                    .set_status(&note.meta.slug.to_string(), ResearchStatus::Processed)
+                    .set_status(note.meta.slug.as_ref(), ResearchStatus::Processed)
                     .unwrap();
             }
         }

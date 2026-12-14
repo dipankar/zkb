@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
+use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use crate::error::{StorageError, StorageResult};
@@ -14,6 +14,7 @@ use crate::error::{StorageError, StorageResult};
 const MAGIC: &[u8; 7] = b"ZKBPACK";
 const VERSION: u8 = 1;
 const HEADER_SIZE: u64 = 8; // magic(7) + version(1)
+#[allow(dead_code)] // documents the on-disk entry layout
 const ENTRY_HEADER_SIZE: u64 = 40; // hash(32) + size(8)
 
 /// Compact attachment storage

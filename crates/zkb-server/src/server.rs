@@ -41,25 +41,25 @@ pub async fn run_server(
         .layer(TraceLayer::new_for_http())
         .with_state(std::sync::Arc::new(state));
 
-    if let Some(origins) = cors_origins {
-        if !origins.is_empty() {
-            let layer = if origins.len() == 1 && origins[0] == "*" {
-                CorsLayer::new()
-                    .allow_origin(Any)
-                    .allow_methods(Any)
-                    .allow_headers(Any)
-            } else {
-                let allowed: Vec<_> = origins
-                    .iter()
-                    .filter_map(|o| o.parse::<axum::http::HeaderValue>().ok())
-                    .collect();
-                CorsLayer::new()
-                    .allow_origin(allowed)
-                    .allow_methods(Any)
-                    .allow_headers(Any)
-            };
-            app = app.layer(layer);
-        }
+    if let Some(origins) = cors_origins
+        && !origins.is_empty()
+    {
+        let layer = if origins.len() == 1 && origins[0] == "*" {
+            CorsLayer::new()
+                .allow_origin(Any)
+                .allow_methods(Any)
+                .allow_headers(Any)
+        } else {
+            let allowed: Vec<_> = origins
+                .iter()
+                .filter_map(|o| o.parse::<axum::http::HeaderValue>().ok())
+                .collect();
+            CorsLayer::new()
+                .allow_origin(allowed)
+                .allow_methods(Any)
+                .allow_headers(Any)
+        };
+        app = app.layer(layer);
     }
 
     let addr: SocketAddr = format!("{}:{}", bind, port).parse().map_err(|e| {

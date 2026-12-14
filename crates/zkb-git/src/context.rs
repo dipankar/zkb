@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use git2::Repository;
 
-use crate::error::{GitError, GitResult};
+use crate::error::GitResult;
 
 /// Detected git repository context for a vault.
 pub struct GitContext {
@@ -41,10 +41,7 @@ impl GitContext {
         let vault_path = vault_path
             .canonicalize()
             .unwrap_or_else(|_| vault_path.to_path_buf());
-        let repo = match Repository::discover(&vault_path) {
-            Ok(r) => Some(r),
-            Err(_) => None,
-        };
+        let repo = Repository::discover(&vault_path).ok();
         Ok(Self { vault_path, repo })
     }
 

@@ -4,7 +4,10 @@
 //! flag any new `.unwrap()` / `.expect()` / `panic!` introduced into library
 //! paths so they can be replaced with proper error propagation.
 
-#![warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg_attr(
+    not(test),
+    warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
 
 pub mod error;
 pub mod graph;

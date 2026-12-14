@@ -162,7 +162,11 @@ pub struct TemplateSummary {
 
 /// Extract variable names from template content
 fn extract_variables(content: &str) -> Vec<String> {
-    let var_regex = regex::Regex::new(r"\{\{(\w+)\}\}").unwrap();
+    // Constant pattern: a failure here is a programming error caught by tests.
+    #[allow(clippy::unwrap_used)]
+    static VAR_REGEX: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"\{\{(\w+)\}\}").unwrap());
+    let var_regex = &*VAR_REGEX;
 
     let mut vars: std::collections::HashSet<String> = std::collections::HashSet::new();
 

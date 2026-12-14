@@ -108,12 +108,12 @@ pub fn load_embedded_skill() -> Result<Skill> {
     let prefix = "zkb/";
     for path in EmbeddedSkills::iter() {
         let p = path.as_ref();
-        if p.starts_with(prefix) && p != "zkb/SKILL.md" {
-            if let Some(rel) = p.strip_prefix(prefix) {
-                if let Some(content) = EmbeddedSkills::get(p) {
-                    files.insert(rel.to_string(), content.data.to_vec());
-                }
-            }
+        if p.starts_with(prefix)
+            && p != "zkb/SKILL.md"
+            && let Some(rel) = p.strip_prefix(prefix)
+            && let Some(content) = EmbeddedSkills::get(p)
+        {
+            files.insert(rel.to_string(), content.data.to_vec());
         }
     }
 
@@ -205,18 +205,17 @@ pub fn install_skill(target_dir: &Path, force: bool) -> Result<InstallReport> {
     let skill_dir = target_dir.join(&skill.meta.name);
     let mut manifest = SkillManifest::load();
 
-    if !force {
-        if let Some(installed) = &manifest.skill {
-            if installed.checksum == skill.checksum {
-                return Ok(InstallReport {
-                    status: InstallStatus::AlreadyInstalled,
-                    name: skill.meta.name.clone(),
-                    version: skill.meta.version.clone(),
-                    path: skill_dir,
-                    file_count: skill.files.len() + 1,
-                });
-            }
-        }
+    if !force
+        && let Some(installed) = &manifest.skill
+        && installed.checksum == skill.checksum
+    {
+        return Ok(InstallReport {
+            status: InstallStatus::AlreadyInstalled,
+            name: skill.meta.name.clone(),
+            version: skill.meta.version.clone(),
+            path: skill_dir,
+            file_count: skill.files.len() + 1,
+        });
     }
 
     std::fs::create_dir_all(&skill_dir)?;

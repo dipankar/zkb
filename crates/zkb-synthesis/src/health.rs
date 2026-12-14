@@ -4,7 +4,7 @@
 
 use zkb_core::{
     metrics::{AtomicityViolation, ConnectivityStats, HealthReport, NoteRef, StaleNote},
-    quality::{self, QualityWarning},
+    quality::QualityWarning,
 };
 use zkb_storage::Vault;
 
@@ -316,7 +316,7 @@ impl<'a> HealthService<'a> {
         &self,
         connectivity: &ConnectivityStats,
         stale: &[StaleNote],
-        unlinked: &[NoteRef],
+        _unlinked: &[NoteRef],
         orphans: &[NoteRef],
         no_source: &[NoteRef],
         atomicity: &[AtomicityViolation],
@@ -327,7 +327,7 @@ impl<'a> HealthService<'a> {
         }
 
         // 30% connectivity ratio
-        let connectivity_score = (connectivity.connectivity_ratio * 100.0 * 0.3) as f64;
+        let connectivity_score = connectivity.connectivity_ratio * 100.0 * 0.3;
 
         // 20% link density (target 3-5 links per note)
         let density_ratio = (connectivity.avg_links_per_note / 3.0).min(1.0);

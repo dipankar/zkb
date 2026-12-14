@@ -47,10 +47,10 @@ impl<'a> SearchService<'a> {
             let tags = self.vault.db().tags().get_for_note(&hit.note_id)?;
 
             // Filter by tag if specified
-            if let Some(filter_tag) = tag {
-                if !tags.iter().any(|t| t.eq_ignore_ascii_case(filter_tag)) {
-                    continue;
-                }
+            if let Some(filter_tag) = tag
+                && !tags.iter().any(|t| t.eq_ignore_ascii_case(filter_tag))
+            {
+                continue;
             }
 
             // Get slug from notes table

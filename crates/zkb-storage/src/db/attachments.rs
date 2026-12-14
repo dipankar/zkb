@@ -198,7 +198,7 @@ impl<'a> Attachments<'a> {
 
 /// Helper function to create Attachments from Database
 impl super::Database {
-    pub fn attachments(&self) -> Attachments {
+    pub fn attachments(&self) -> Attachments<'_> {
         Attachments::new(self.conn())
     }
 }

@@ -1,6 +1,6 @@
 //! Skill management commands — thin adapter over `zkb_skills`.
 
-use std::path::PathBuf;
+use std::path::Path;
 
 use anyhow::{Context, Result};
 
@@ -269,7 +269,7 @@ fn update_skill(output: &Output) -> Result<()> {
     }
 }
 
-fn export_skill(out_dir: &PathBuf, output: &Output) -> Result<()> {
+fn export_skill(out_dir: &Path, output: &Output) -> Result<()> {
     let skill = zkb_lib::zkb_skills::load_embedded_skill().context("loading embedded skill")?;
     let path = zkb_lib::zkb_skills::export_skill(out_dir).context("exporting skill")?;
 

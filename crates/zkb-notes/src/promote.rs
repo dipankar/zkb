@@ -87,7 +87,7 @@ impl<'a> PromoteService<'a> {
 
         // Keep the grep-friendly mirror's frontmatter (`note_type`,
         // `updated_at`) in step with SQLite.
-        if let Some(updated) = note_service.get(&note.meta.id.to_string())? {
+        if let Some(updated) = note_service.get(note.meta.id.as_ref())? {
             note_service.mirror_write(&updated, zkb_storage::DriftAction::Overwrite)?;
         }
 

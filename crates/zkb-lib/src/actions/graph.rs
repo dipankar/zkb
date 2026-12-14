@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use zkb_core::graph::{Direction, GraphNode};
 use zkb_notes::graph::{BrokenLink, GraphService, PathNode};
 
-use crate::{Result, Zkb};
+use crate::Result;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct GraphNeighborsArgs {

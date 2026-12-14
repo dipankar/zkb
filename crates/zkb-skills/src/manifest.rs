@@ -212,17 +212,16 @@ impl SkillManifest {
 
         let mut files = std::collections::HashMap::new();
         let refs = install.join("references");
-        if refs.exists() {
-            if let Ok(entries) = fs::read_dir(&refs) {
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    if path.is_file() {
-                        if let (Some(name), Ok(content)) =
-                            (path.file_name().and_then(|n| n.to_str()), fs::read(&path))
-                        {
-                            files.insert(format!("references/{}", name), content);
-                        }
-                    }
+        if refs.exists()
+            && let Ok(entries) = fs::read_dir(&refs)
+        {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_file()
+                    && let (Some(name), Ok(content)) =
+                        (path.file_name().and_then(|n| n.to_str()), fs::read(&path))
+                {
+                    files.insert(format!("references/{}", name), content);
                 }
             }
         }
@@ -250,9 +249,11 @@ mod tests {
 
     #[test]
     fn test_manifest_serialization() {
-        let mut m = SkillManifest::default();
-        m.version = "1.0".into();
-        m.updated_at = "2026-02-21T10:00:00Z".into();
+        let m = SkillManifest {
+            version: "1.0".into(),
+            updated_at: "2026-02-21T10:00:00Z".into(),
+            ..Default::default()
+        };
         let toml_str = toml::to_string_pretty(&m).unwrap();
         assert!(toml_str.contains("version = \"1.0\""));
         let parsed: SkillManifest = toml::from_str(&toml_str).unwrap();

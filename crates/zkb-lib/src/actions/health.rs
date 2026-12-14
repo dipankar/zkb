@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use zkb_core::metrics::HealthReport;
 use zkb_synthesis::health::HealthService;
 
-use crate::{Result, Zkb};
+use crate::Result;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct HealthArgs {

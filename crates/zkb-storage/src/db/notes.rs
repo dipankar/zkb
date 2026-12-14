@@ -1,12 +1,9 @@
 //! Note CRUD operations
 
-use chrono::{DateTime, Utc};
 use rusqlite::{Connection, Row, params};
 use serde::{Deserialize, Serialize};
 
-use zkb_core::{ContentHash, NoteId, NoteType, Slug};
-
-use crate::error::{StorageError, StorageResult};
+use crate::error::StorageResult;
 
 /// Note record from database
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -315,7 +312,7 @@ impl<'a> Notes<'a> {
 
 /// Helper function to create Notes from Database
 impl super::Database {
-    pub fn notes(&self) -> Notes {
+    pub fn notes(&self) -> Notes<'_> {
         Notes::new(self.conn())
     }
 }

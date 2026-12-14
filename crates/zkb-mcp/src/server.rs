@@ -9,7 +9,7 @@ use rmcp::{
     tool, tool_handler, tool_router,
 };
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use zkb_core::NoteType;
 use zkb_notes::crud::{CreateNoteRequest, NoteService, UpdateNoteRequest};

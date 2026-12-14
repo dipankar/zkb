@@ -163,11 +163,11 @@ fn prepare_fts_query(query: &str) -> String {
         format!("{}*", escape_fts(terms[0]))
     } else {
         // Multiple terms: AND them together with prefix on last
-        let mut parts: Vec<String> = terms[..terms.len() - 1]
-            .iter()
-            .map(|t| escape_fts(t))
-            .collect();
-        parts.push(format!("{}*", escape_fts(terms.last().unwrap())));
+        let Some((last, rest)) = terms.split_last() else {
+            return String::new();
+        };
+        let mut parts: Vec<String> = rest.iter().map(|t| escape_fts(t)).collect();
+        parts.push(format!("{}*", escape_fts(last)));
         parts.join(" ")
     }
 }
@@ -184,14 +184,14 @@ fn escape_fts(term: &str) -> String {
 
 /// Helper function to create Fts from Database
 impl super::Database {
-    pub fn fts(&self) -> Fts {
+    pub fn fts(&self) -> Fts<'_> {
         Fts::new(self.conn())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+
     use crate::db::Database;
 
     #[test]

@@ -56,8 +56,9 @@ jobs:
           components: clippy
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
-      # Lint library and binary targets only; tests are allowed to use unwrap().
-      - run: cargo clippy --workspace --locked --lib --bins
+      # Tests may unwrap(): the crates scope their unwrap/expect/panic lints
+      # to non-test code, so all targets can be linted with warnings denied.
+      - run: cargo clippy --workspace --locked --all-targets -- -D warnings
 
   build-release:
     name: Build Release

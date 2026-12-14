@@ -26,20 +26,6 @@ impl HumanOutput {
         println!("{}", tag_style.apply_to(formatted.join(" ")));
     }
 
-    /// Format a table row
-    pub fn table_row(columns: &[(&str, usize)]) {
-        let row: Vec<String> = columns
-            .iter()
-            .map(|(text, width)| format!("{:width$}", text, width = width))
-            .collect();
-        println!("{}", row.join("  "));
-    }
-
-    /// Print a divider
-    pub fn divider() {
-        println!("{}", "-".repeat(60));
-    }
-
     /// Print stats
     pub fn stat(label: &str, value: impl std::fmt::Display) {
         let label_style = Style::new().dim();

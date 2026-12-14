@@ -104,10 +104,10 @@ impl<'a> FolgezettelService<'a> {
                 let suffix = &child[parent.len()..];
                 // Get the leading digits
                 let num_str: String = suffix.chars().take_while(|c| c.is_ascii_digit()).collect();
-                if let Ok(n) = num_str.parse::<u32>() {
-                    if n > max_num {
-                        max_num = n;
-                    }
+                if let Ok(n) = num_str.parse::<u32>()
+                    && n > max_num
+                {
+                    max_num = n;
                 }
             }
 
@@ -159,7 +159,7 @@ mod tests {
     use super::*;
     use crate::crud::{CreateNoteRequest, NoteService};
     use tempfile::TempDir;
-    use zkb_core::NoteType;
+
     use zkb_storage::VaultConfig;
 
     fn setup() -> (Vault, TempDir) {
@@ -184,7 +184,7 @@ mod tests {
                 ..Default::default()
             })
             .unwrap();
-        fz.assign(&note.note.meta.id.to_string(), "1").unwrap();
+        fz.assign(note.note.meta.id.as_ref(), "1").unwrap();
 
         assert_eq!(fz.assign_root().unwrap(), "2");
     }
@@ -203,7 +203,7 @@ mod tests {
                 ..Default::default()
             })
             .unwrap();
-        fz.assign(&n1.note.meta.id.to_string(), "1").unwrap();
+        fz.assign(n1.note.meta.id.as_ref(), "1").unwrap();
 
         // First child of "1" should be "1a"
         assert_eq!(fz.assign_child("1").unwrap(), "1a");
@@ -216,7 +216,7 @@ mod tests {
                 ..Default::default()
             })
             .unwrap();
-        fz.assign(&n2.note.meta.id.to_string(), "1a").unwrap();
+        fz.assign(n2.note.meta.id.as_ref(), "1a").unwrap();
 
         // Next child of "1" should be "1b"
         assert_eq!(fz.assign_child("1").unwrap(), "1b");
@@ -236,7 +236,7 @@ mod tests {
                     ..Default::default()
                 })
                 .unwrap();
-            fz.assign(&n.note.meta.id.to_string(), fz_id).unwrap();
+            fz.assign(n.note.meta.id.as_ref(), fz_id).unwrap();
         }
 
         let thread = fz.get_thread("1").unwrap();

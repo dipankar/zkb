@@ -154,20 +154,19 @@ fn split_frontmatter(name: &str, raw: &str) -> Result<(TemplateMeta, String)> {
     let rest = raw
         .strip_prefix("---\n")
         .or_else(|| raw.strip_prefix("---\r\n"));
-    if let Some(rest) = rest {
-        if let Some(end) = rest.find("\n---") {
-            let yaml = &rest[..end];
-            let body_start = end + "\n---".len();
-            let body = rest[body_start..]
-                .trim_start_matches('\n')
-                .trim_start_matches("\r\n")
-                .to_string();
-            let meta: TemplateMeta =
-                serde_yaml::from_str(yaml).map_err(|_| Error::BadFrontmatter {
-                    name: name.to_string(),
-                })?;
-            return Ok((meta, body));
-        }
+    if let Some(rest) = rest
+        && let Some(end) = rest.find("\n---")
+    {
+        let yaml = &rest[..end];
+        let body_start = end + "\n---".len();
+        let body = rest[body_start..]
+            .trim_start_matches('\n')
+            .trim_start_matches("\r\n")
+            .to_string();
+        let meta: TemplateMeta = serde_yaml::from_str(yaml).map_err(|_| Error::BadFrontmatter {
+            name: name.to_string(),
+        })?;
+        return Ok((meta, body));
     }
     // No frontmatter — treat the whole thing as body and synthesise minimal meta.
     Ok((
