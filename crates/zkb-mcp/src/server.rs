@@ -46,6 +46,14 @@ impl ZkbMcpServer {
     }
 }
 
+/// Tools return `Result<String, String>`: rmcp sends `Err` as a tool result
+/// with `isError: true`, so agents can tell failures from data.
+///
+/// Error payload for a failed tool call: `{"error": {"message": "..."}}`.
+fn tool_error(e: impl std::fmt::Display) -> String {
+    serde_json::json!({ "error": { "message": e.to_string() } }).to_string()
+}
+
 // === Parameter types ===
 
 #[derive(Deserialize, JsonSchema)]
@@ -186,42 +194,56 @@ pub struct GitStatusParams {
 impl ZkbMcpServer {
     /// List all knowledge bases (tenants)
     #[tool(description = "List all tenants (knowledge bases) with metadata")]
-    pub async fn list_tenants(&self, _params: Parameters<()>) -> String {
+    pub async fn list_tenants(&self, _params: Parameters<()>) -> Result<String, String> {
         match self
             .open_registry()
             .and_then(|r| r.list_tenants().map_err(|e| e.to_string()))
         {
-            Ok(tenants) => serde_json::to_string_pretty(&tenants).unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            Ok(tenants) => serde_json::to_string_pretty(&tenants).map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
     /// Create a new tenant (knowledge base)
     #[tool(description = "Create a new tenant (knowledge base)")]
-    pub async fn create_tenant(&self, params: Parameters<CreateTenantParams>) -> String {
+    pub async fn create_tenant(
+        &self,
+        params: Parameters<CreateTenantParams>,
+    ) -> Result<String, String> {
         let p = params.0;
         match self.open_registry().and_then(|r| {
             r.create_tenant(&p.name, p.description.as_deref())
                 .map_err(|e| e.to_string())
         }) {
-            Ok(t) => serde_json::to_string_pretty(&t).unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            Ok(t) => serde_json::to_string_pretty(&t).map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
     /// Create a new note
     #[tool(description = "Create a new note in a tenant's knowledge base")]
-    pub async fn create_note(&self, params: Parameters<CreateNoteParams>) -> String {
+    pub async fn create_note(
+        &self,
+        params: Parameters<CreateNoteParams>,
+    ) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
+        };
+        let note_type = match p.note_type.as_deref() {
+            None => NoteType::default(),
+            Some(t) => t.parse().map_err(|_| {
+                tool_error(format!(
+                    "invalid note_type '{t}': expected permanent, fleeting, literature or structure"
+                ))
+            })?,
         };
         let service = NoteService::new(&vault);
         match service.create(CreateNoteRequest {
             title: p.title,
             content: p.content,
-            note_type: p.note_type.and_then(|t| t.parse().ok()).unwrap_or_default(),
+            note_type,
             tags: p.tags.unwrap_or_default(),
             source_url: p.source_url,
             source_authors: p.source_authors.unwrap_or_default(),
@@ -238,19 +260,19 @@ impl ZkbMcpServer {
                     "tags": n.tags,
                     "warnings": warnings,
                 }))
-                .unwrap_or_default()
+                .map_err(tool_error)
             }
-            Err(e) => format!("Error: {e}"),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
     /// Get a note with full content
     #[tool(description = "Get a note by slug or ID with full content, tags, and links")]
-    pub async fn get_note(&self, params: Parameters<NoteRefParams>) -> String {
+    pub async fn get_note(&self, params: Parameters<NoteRefParams>) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = NoteService::new(&vault);
         match service.get(&p.note) {
@@ -267,19 +289,23 @@ impl ZkbMcpServer {
                 "folgezettel_id": n.meta.folgezettel_id,
                 "created_at": n.meta.created_at.to_rfc3339(),
                 "updated_at": n.meta.updated_at.to_rfc3339(),
-            })).unwrap_or_default(),
-            Ok(None) => format!("Note not found: {}", p.note),
-            Err(e) => format!("Error: {e}"),
+            }))
+            .map_err(tool_error),
+            Ok(None) => Err(tool_error(format!("note not found: {}", p.note))),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
     /// Update a note
     #[tool(description = "Update an existing note's title, content, or tags")]
-    pub async fn update_note(&self, params: Parameters<UpdateNoteParams>) -> String {
+    pub async fn update_note(
+        &self,
+        params: Parameters<UpdateNoteParams>,
+    ) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = NoteService::new(&vault);
         match service.update(
@@ -297,33 +323,33 @@ impl ZkbMcpServer {
                 "slug": n.meta.slug.to_string(),
                 "updated": true,
             }))
-            .unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            .map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
     /// Delete a note
     #[tool(description = "Delete a note by slug or ID")]
-    pub async fn delete_note(&self, params: Parameters<NoteRefParams>) -> String {
+    pub async fn delete_note(&self, params: Parameters<NoteRefParams>) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = NoteService::new(&vault);
         match service.delete(&p.note) {
-            Ok(deleted) => serde_json::json!({ "deleted": deleted }).to_string(),
-            Err(e) => format!("Error: {e}"),
+            Ok(deleted) => Ok(serde_json::json!({ "deleted": deleted }).to_string()),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
     /// List notes
     #[tool(description = "List notes with optional filtering by type and tag")]
-    pub async fn list_notes(&self, params: Parameters<ListNotesParams>) -> String {
+    pub async fn list_notes(&self, params: Parameters<ListNotesParams>) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = NoteService::new(&vault);
         let filter = zkb_storage::db::NoteFilter {
@@ -332,18 +358,18 @@ impl ZkbMcpServer {
             ..Default::default()
         };
         match service.list(filter, Default::default(), p.limit.unwrap_or(50), 0) {
-            Ok(result) => serde_json::to_string_pretty(&result).unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            Ok(result) => serde_json::to_string_pretty(&result).map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
     /// Search notes
     #[tool(description = "Full-text search across notes in a knowledge base")]
-    pub async fn search(&self, params: Parameters<SearchParams>) -> String {
+    pub async fn search(&self, params: Parameters<SearchParams>) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = SearchService::new(&vault);
         match service.search(&p.query, false, None, p.limit.unwrap_or(20), 0) {
@@ -358,8 +384,8 @@ impl ZkbMcpServer {
                 })).collect::<Vec<_>>(),
                 "total": resp.total,
             }))
-            .unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            .map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
@@ -367,16 +393,19 @@ impl ZkbMcpServer {
     #[tool(
         description = "Retrieve context by searching notes then expanding via links (multi-hop)"
     )]
-    pub async fn retrieve_context(&self, params: Parameters<RetrieveParams>) -> String {
+    pub async fn retrieve_context(
+        &self,
+        params: Parameters<RetrieveParams>,
+    ) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = SynthesisService::new(&vault);
         match service.retrieve_context(&p.query, p.max_notes.unwrap_or(10)) {
-            Ok(result) => serde_json::to_string_pretty(&result).unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            Ok(result) => serde_json::to_string_pretty(&result).map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
@@ -384,16 +413,16 @@ impl ZkbMcpServer {
     #[tool(
         description = "Knowledge base health report with quality score (0-100), orphans, stale notes"
     )]
-    pub async fn health(&self, params: Parameters<TenantParam>) -> String {
+    pub async fn health(&self, params: Parameters<TenantParam>) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = HealthService::new(&vault);
         match service.check_all() {
-            Ok(report) => serde_json::to_string_pretty(&report).unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            Ok(report) => serde_json::to_string_pretty(&report).map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
@@ -401,16 +430,19 @@ impl ZkbMcpServer {
     #[tool(
         description = "Generate a full synthesis agenda: gaps, transitive connections, stale notes, exploration opportunities"
     )]
-    pub async fn synthesize_agenda(&self, params: Parameters<TenantParam>) -> String {
+    pub async fn synthesize_agenda(
+        &self,
+        params: Parameters<TenantParam>,
+    ) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = SynthesisService::new(&vault);
         match service.generate_synthesis_agenda() {
-            Ok(agenda) => serde_json::to_string_pretty(&agenda).unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            Ok(agenda) => serde_json::to_string_pretty(&agenda).map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
@@ -418,31 +450,34 @@ impl ZkbMcpServer {
     #[tool(
         description = "Find notes sharing tags but not linked (potential connections to create)"
     )]
-    pub async fn synthesize_gaps(&self, params: Parameters<SynthesizeGapsParams>) -> String {
+    pub async fn synthesize_gaps(
+        &self,
+        params: Parameters<SynthesizeGapsParams>,
+    ) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = SynthesisService::new(&vault);
         match service.find_semantic_gaps(p.min_tags.unwrap_or(2)) {
-            Ok(gaps) => serde_json::to_string_pretty(&gaps).unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            Ok(gaps) => serde_json::to_string_pretty(&gaps).map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
     /// Random walk
     #[tool(description = "Random walk through the knowledge graph for serendipitous discovery")]
-    pub async fn synthesize_walk(&self, params: Parameters<WalkParams>) -> String {
+    pub async fn synthesize_walk(&self, params: Parameters<WalkParams>) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = SynthesisService::new(&vault);
         match service.random_walk(p.start.as_deref(), p.steps.unwrap_or(10)) {
-            Ok(walk) => serde_json::to_string_pretty(&walk).unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            Ok(walk) => serde_json::to_string_pretty(&walk).map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
@@ -450,16 +485,21 @@ impl ZkbMcpServer {
     #[tool(
         description = "Promote a note to a higher type (fleeting->permanent, fleeting->literature, literature->permanent)"
     )]
-    pub async fn promote(&self, params: Parameters<PromoteParams>) -> String {
+    pub async fn promote(&self, params: Parameters<PromoteParams>) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = PromoteService::new(&vault);
         let to_type: NoteType = match p.to_type.parse() {
             Ok(t) => t,
-            Err(_) => return format!("Invalid type: {}", p.to_type),
+            Err(_) => {
+                return Err(tool_error(format!(
+                    "invalid to_type '{}': expected permanent or literature",
+                    p.to_type
+                )));
+            }
         };
         match service.promote(&p.note, to_type, p.context) {
             Ok(result) => {
@@ -470,39 +510,39 @@ impl ZkbMcpServer {
                     "to_type": result.to_type.as_str(),
                     "warnings": warnings,
                 }))
-                .unwrap_or_default()
+                .map_err(tool_error)
             }
-            Err(e) => format!("Error: {e}"),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
     /// Backlinks
     #[tool(description = "Show notes that link to a specific note (incoming links)")]
-    pub async fn backlinks(&self, params: Parameters<NoteRefParams>) -> String {
+    pub async fn backlinks(&self, params: Parameters<NoteRefParams>) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = NoteService::new(&vault);
         match service.backlinks(&p.note) {
-            Ok(links) => serde_json::to_string_pretty(&links).unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            Ok(links) => serde_json::to_string_pretty(&links).map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
     /// Compute graph metrics
     #[tool(description = "Compute graph metrics (PageRank, degree centrality) for all notes")]
-    pub async fn metrics_compute(&self, params: Parameters<TenantParam>) -> String {
+    pub async fn metrics_compute(&self, params: Parameters<TenantParam>) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let service = SynthesisService::new(&vault);
         match service.compute_centrality() {
-            Ok(metrics) => serde_json::to_string_pretty(&metrics).unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            Ok(metrics) => serde_json::to_string_pretty(&metrics).map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
@@ -510,20 +550,29 @@ impl ZkbMcpServer {
     #[tool(
         description = "Reconcile the vault after git checkout/merge/pull. Strategies: report, import, overwrite"
     )]
-    pub async fn git_reconcile(&self, params: Parameters<GitReconcileParams>) -> String {
+    pub async fn git_reconcile(
+        &self,
+        params: Parameters<GitReconcileParams>,
+    ) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
-        };
-        let guard = match zkb_git::GitVaultGuard::new(&vault) {
-            Ok(g) => g,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let strategy = match p.strategy.as_deref() {
             Some("report") => zkb_git::GitReconcileStrategy::Report,
             Some("overwrite") => zkb_git::GitReconcileStrategy::Overwrite,
-            _ => zkb_git::GitReconcileStrategy::Import,
+            // Same default as `zkb git reconcile`.
+            None | Some("import") => zkb_git::GitReconcileStrategy::Import,
+            Some(other) => {
+                return Err(tool_error(format!(
+                    "unknown strategy '{other}': expected report, import or overwrite"
+                )));
+            }
+        };
+        let guard = match zkb_git::GitVaultGuard::new(&vault) {
+            Ok(g) => g,
+            Err(e) => return Err(tool_error(e)),
         };
         match guard.reconcile(strategy) {
             Ok(report) => serde_json::to_string_pretty(&serde_json::json!({
@@ -533,8 +582,8 @@ impl ZkbMcpServer {
                 "skipped_conflicts": report.skipped_conflicts,
                 "errors": report.errors,
             }))
-            .unwrap_or_default(),
-            Err(e) => format!("Error: {e}"),
+            .map_err(tool_error),
+            Err(e) => Err(tool_error(e)),
         }
     }
 
@@ -542,15 +591,15 @@ impl ZkbMcpServer {
     #[tool(
         description = "Show git status for the vault: branch, commit, clean/dirty, drift count, conflict count"
     )]
-    pub async fn git_status(&self, params: Parameters<GitStatusParams>) -> String {
+    pub async fn git_status(&self, params: Parameters<GitStatusParams>) -> Result<String, String> {
         let p = params.0;
         let vault = match self.open_vault(&p.tenant) {
             Ok(v) => v,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let guard = match zkb_git::GitVaultGuard::new_optional(&vault) {
             Ok(g) => g,
-            Err(e) => return format!("Error: {e}"),
+            Err(e) => return Err(tool_error(e)),
         };
         let ctx = guard.context();
         let drift = guard.detect_git_drift().unwrap_or_default();
@@ -563,7 +612,7 @@ impl ZkbMcpServer {
             "drift_count": drift.len(),
             "conflict_count": conflicts.len(),
         }))
-        .unwrap_or_default()
+        .map_err(tool_error)
     }
 }
 
@@ -595,4 +644,84 @@ pub async fn run_mcp_server(root: Option<PathBuf>) -> Result<(), Box<dyn std::er
     let service = server.serve(transport).await?;
     service.waiting().await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn server() -> (ZkbMcpServer, tempfile::TempDir) {
+        let dir = tempfile::TempDir::new().unwrap();
+        TenantRegistry::open(dir.path())
+            .unwrap()
+            .create_tenant("kb", None)
+            .unwrap();
+        (ZkbMcpServer::new(dir.path().to_path_buf()), dir)
+    }
+
+    fn create(note_type: Option<&str>) -> Parameters<CreateNoteParams> {
+        Parameters(CreateNoteParams {
+            tenant: "kb".into(),
+            title: "Hello".into(),
+            content: "body [[other]]".into(),
+            note_type: note_type.map(str::to_string),
+            tags: None,
+            source_url: None,
+            source_authors: None,
+        })
+    }
+
+    fn note_ref(note: &str) -> Parameters<NoteRefParams> {
+        Parameters(NoteRefParams {
+            tenant: "kb".into(),
+            note: note.into(),
+        })
+    }
+
+    #[tokio::test]
+    async fn failures_are_errors_not_text() {
+        let (s, _dir) = server();
+        let err = s.get_note(note_ref("missing")).await.unwrap_err();
+        let v: serde_json::Value = serde_json::from_str(&err).unwrap();
+        assert!(
+            v["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("not found")
+        );
+
+        assert!(
+            s.list_notes(Parameters(ListNotesParams {
+                tenant: "no-such-tenant".into(),
+                note_type: None,
+                tag: None,
+                limit: None,
+            }))
+            .await
+            .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn invalid_note_type_is_rejected_not_defaulted() {
+        let (s, _dir) = server();
+        assert!(s.create_note(create(Some("permanant"))).await.is_err());
+        let ok = s.create_note(create(Some("fleeting"))).await.unwrap();
+        let v: serde_json::Value = serde_json::from_str(&ok).unwrap();
+        assert_eq!(v["note_type"], "fleeting");
+        assert!(s.get_note(note_ref("hello")).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn unknown_reconcile_strategy_is_rejected() {
+        let (s, _dir) = server();
+        let err = s
+            .git_reconcile(Parameters(GitReconcileParams {
+                tenant: "kb".into(),
+                strategy: Some("overwrite-all".into()),
+            }))
+            .await
+            .unwrap_err();
+        assert!(err.contains("unknown strategy"), "{err}");
+    }
 }

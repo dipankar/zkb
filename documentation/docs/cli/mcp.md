@@ -70,6 +70,15 @@ The MCP server exposes the following tools to connected AI agents:
 | `git_reconcile` | Reconcile the vault after git checkout/merge/pull (strategies: report, import, overwrite) |
 | `git_status` | Git status for the vault: branch, commit, clean/dirty, drift and conflict counts |
 
+### Results and errors
+
+Successful tools return JSON text. A failed call (unknown tenant, note not
+found, invalid `note_type`, `to_type` or `strategy`, vault locked by another
+writer, ...) is returned as a tool result with `isError: true` and the body
+`{"error": {"message": "..."}}`. Invalid values are rejected rather than
+replaced with defaults; `git_reconcile` defaults to `import` when `strategy`
+is omitted, the same as `zkb git reconcile`.
+
 ## Integration with Claude Desktop
 
 Add zkb to your Claude Desktop MCP configuration (`claude_desktop_config.json`):
