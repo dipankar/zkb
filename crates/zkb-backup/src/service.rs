@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use object_store::aws::AmazonS3Builder;
-use object_store::{ObjectStore, PutPayload};
+use object_store::{ObjectStore, ObjectStoreExt, PutPayload};
 use serde::{Deserialize, Serialize};
 use zkb_storage::Vault;
 
@@ -258,7 +258,7 @@ impl BackupService {
             if path.ends_with(".db.zst") {
                 entries.push(BackupEntry {
                     path,
-                    size_bytes: obj.size as u64,
+                    size_bytes: obj.size,
                     last_modified: obj.last_modified.to_rfc3339(),
                 });
             }

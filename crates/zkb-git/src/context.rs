@@ -54,7 +54,7 @@ impl GitContext {
     pub fn current_branch(&self) -> Option<String> {
         let repo = self.repo.as_ref()?;
         let head = repo.head().ok()?;
-        let shorthand = head.shorthand()?;
+        let shorthand = head.shorthand().ok()?;
         Some(shorthand.to_string())
     }
 

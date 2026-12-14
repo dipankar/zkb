@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use rmcp::{
     ServerHandler, ServiceExt,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
-    model::ServerInfo,
+    model::ServerConfig,
     tool, tool_handler, tool_router,
 };
 use schemars::JsonSchema;
@@ -194,7 +194,7 @@ pub struct GitStatusParams {
 impl ZkbMcpServer {
     /// List all knowledge bases (tenants)
     #[tool(description = "List all tenants (knowledge bases) with metadata")]
-    pub async fn list_tenants(&self, _params: Parameters<()>) -> Result<String, String> {
+    pub async fn list_tenants(&self) -> Result<String, String> {
         match self
             .open_registry()
             .and_then(|r| r.list_tenants().map_err(|e| e.to_string()))
@@ -618,8 +618,8 @@ impl ZkbMcpServer {
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for ZkbMcpServer {
-    fn get_info(&self) -> ServerInfo {
-        let mut info = ServerInfo::default();
+    fn get_info(&self) -> ServerConfig {
+        let mut info = ServerConfig::default();
         info.server_info.name = "zkb".into();
         info.server_info.version = env!("CARGO_PKG_VERSION").into();
         info.instructions = Some(

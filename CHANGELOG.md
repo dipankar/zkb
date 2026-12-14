@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Upgraded dependencies to clear current RustSec advisories: rusqlite 0.44 (bundled SQLite via libsqlite3-sys 0.41), object_store 0.14 (quick-xml 0.41), rmcp 3, git2 0.21, and indicatif 0.18 (drops the unmaintained number_prefix)
+
+### Changed
+- Minimum supported Rust version is now 1.89 (required by rusqlite 0.41+)
+
 ## [0.1.7] - 2026-05-07
 
 ### Fixed

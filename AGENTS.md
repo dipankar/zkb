@@ -4,7 +4,7 @@ Guidance for coding agents (and people) working in this repository. Read [CONTRI
 
 ## Commands
 
-These match `.github/workflows/ci.yml`. CI runs them on stable and on the MSRV (Rust 1.88, set in `Cargo.toml`).
+These match `.github/workflows/ci.yml`. CI runs them on stable and on the MSRV (Rust 1.89, set in `Cargo.toml`).
 
 ```sh
 cargo build --workspace --locked

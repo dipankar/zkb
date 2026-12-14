@@ -12,9 +12,18 @@ targets = [
 [advisories]
 version = 2
 yanked = "warn"
+# Unmaintained-only advisories (no vulnerability, no maintained release to
+# move to yet). Revisit when a replacement lands.
 ignore = [
-    # number_prefix is unmaintained but used by indicatif; not a security vulnerability
-    "RUSTSEC-2025-0119",
+    # chrono: used directly across the workspace and by object_store, rmcp
+    # and schemars. No successor release exists.
+    "RUSTSEC-2026-0543",
+    # humantime: pulled in by object_store 0.14.2. 0.14.3 drops it but needs
+    # Rust 1.95, above our MSRV.
+    "RUSTSEC-2026-0542",
+    # unsafe-libyaml: via serde_yaml 0.9 (note front matter). Swapping the
+    # YAML library risks changing how existing vaults are parsed and written.
+    "RUSTSEC-2024-0449",
 ]
 
 [licenses]

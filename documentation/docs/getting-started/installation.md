@@ -24,7 +24,7 @@ This builds the `zkb` binary and installs it to `~/.cargo/bin/`.
 
 ### Requirements
 
-- **Rust 1.88** or later (edition 2024)
+- **Rust 1.89** or later (edition 2024)
 - A C compiler and CMake (for the bundled SQLite and vendored libgit2 builds)
 
 ## Build from source
@@ -139,7 +139,7 @@ The release build includes:
 
 ## Platform Support
 
-CI builds and tests zkb on Linux (stable Rust and the 1.88 minimum). Release binaries are built for Linux x86_64, macOS Apple Silicon and Windows x86_64.
+CI builds and tests zkb on Linux (stable Rust and the 1.89 minimum). Release binaries are built for Linux x86_64, macOS Apple Silicon and Windows x86_64.
 
 ## Dependencies
 
@@ -179,7 +179,7 @@ If you encounter SQLite build errors, ensure you have a C compiler installed:
 
 ### Rust Version
 
-zkb requires Rust 1.88 or later (edition 2024). Check your version:
+zkb requires Rust 1.89 or later (edition 2024). Check your version:
 
 ```bash
 rustc --version
