@@ -50,8 +50,8 @@ The `zkb.db` file is the single source of truth for all structured data. Note co
 | `attachments` | Attachment metadata (filename, hash, pack offset) |
 | `notes_fts` | FTS5 virtual table for full-text search |
 | `promotion_history` | Audit trail of note type promotions |
-| `node_metrics` | Precomputed graph metrics (degree, PageRank, betweenness) |
-| `clusters` | Community detection results |
+| `node_metrics` | Precomputed graph metrics (degree, PageRank; betweenness and cluster columns reserved) |
+| `clusters` | Reserved for community detection (not yet populated) |
 | `suggestions` | Agent-facing connection suggestions |
 
 ### Notes Table

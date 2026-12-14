@@ -44,7 +44,7 @@ The MCP server exposes the following tools to connected AI agents:
 | Tool | Description |
 |------|-------------|
 | `search` | Full-text search across notes |
-| `retrieve_context` | Multi-hop context retrieval (search then expand via links) |
+| `retrieve_context` | Context retrieval: full-text search, then expand one hop via links |
 | `backlinks` | Show incoming links to a specific note |
 
 ### Quality & Synthesis
@@ -62,6 +62,13 @@ The MCP server exposes the following tools to connected AI agents:
 |------|-------------|
 | `promote` | Promote a note to a higher type (e.g., fleeting to permanent) |
 | `metrics_compute` | Compute graph metrics (PageRank, degree centrality) |
+
+### Git
+
+| Tool | Description |
+|------|-------------|
+| `git_reconcile` | Reconcile the vault after git checkout/merge/pull (strategies: report, import, overwrite) |
+| `git_status` | Git status for the vault: branch, commit, clean/dirty, drift and conflict counts |
 
 ## Integration with Claude Desktop
 
@@ -99,7 +106,7 @@ Once connected, an AI assistant can interact with your knowledge base:
 
 1. **List tenants** to discover available knowledge bases
 2. **Search** for relevant notes
-3. **Retrieve context** with multi-hop expansion for richer results
+3. **Retrieve context** with one-hop link expansion for richer results
 4. **Create notes** to capture new ideas
 5. **Promote** fleeting notes to permanent
 6. **Check health** to identify knowledge base quality issues

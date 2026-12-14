@@ -1,8 +1,8 @@
 site_name: zkb Documentation
-site_description: Zettelkasten Knowledge Base Manager - A fast, offline-first CLI for building interconnected knowledge bases
-site_url: https://dipankarsarkar.github.io/zkb
-repo_url: https://github.com/dipankarsarkar/zkb
-repo_name: dipankarsarkar/zkb
+site_description: zkb - a strict Zettelkasten CLI for AI agents, with multi-tenant vaults, an MCP server, graph analytics and quality scoring
+site_url: https://dipankar.github.io/zkb/
+repo_url: https://github.com/dipankar/zkb
+repo_name: dipankar/zkb
 
 theme:
   name: material
@@ -90,4 +90,4 @@ nav:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/dipankarsarkar/zkb
+      link: https://github.com/dipankar/zkb

@@ -24,7 +24,9 @@ version = "0.1.7"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
-authors = ["Dipankar <dipankar@example.com>"]
+authors = ["Dipankar Sarkar"]
+repository = "https://github.com/dipankar/zkb"
+homepage = "https://github.com/dipankar/zkb"
 
 [workspace.dependencies]
 # Async runtime

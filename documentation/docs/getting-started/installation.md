@@ -1,27 +1,47 @@
 # Installation
 
-## Requirements
+## Prebuilt binaries
 
-- **Rust 1.85** or later (edition 2024)
-- A C compiler (for SQLite bundled build)
+Each tagged release on [GitHub Releases](https://github.com/dipankar/zkb/releases) ships a `zkb` binary for:
 
-## Quick Install
+- Linux x86_64 (`zkb-x86_64-unknown-linux-gnu.tar.gz`)
+- macOS Apple Silicon (`zkb-aarch64-apple-darwin.tar.gz`)
+- Windows x86_64 (`zkb-x86_64-pc-windows-msvc.zip`)
 
-The easiest way to install zkb:
+Download the archive for your platform, extract it, rename the binary to `zkb` (`zkb.exe` on Windows) and put it on your `PATH`.
+
+For other platforms, build from source.
+
+## Install with Cargo
+
+zkb is not published on crates.io. Install the CLI straight from the repository:
 
 ```bash
-git clone https://github.com/user/zkb.git
+cargo install --git https://github.com/dipankar/zkb zkb-cli
+```
+
+This builds the `zkb` binary and installs it to `~/.cargo/bin/`.
+
+### Requirements
+
+- **Rust 1.88** or later (edition 2024)
+- A C compiler and CMake (for the bundled SQLite and vendored libgit2 builds)
+
+## Build from source
+
+### Install script
+
+```bash
+git clone https://github.com/dipankar/zkb.git
 cd zkb
 ./install.sh
 ```
 
 The install script will:
 
-1. Check for Rust installation
+1. Check for a Rust installation
 2. Build zkb in release mode
-3. Install the binary to `~/.cargo/bin/`
-
-### Install Script Options
+3. Copy the binary to `~/.cargo/bin/`
 
 ```bash
 ./install.sh --help              # Show help
@@ -29,27 +49,30 @@ The install script will:
 ./install.sh --install-dir ~/bin # Custom installation directory
 ```
 
-## Manual Installation
-
-### Clone and Build
+### Manual build
 
 ```bash
-git clone https://github.com/user/zkb.git
+git clone https://github.com/dipankar/zkb.git
 cd zkb
 cargo build --release
 ```
 
-The binary will be at `target/release/zkb`.
-
-### Install to PATH
+The binary will be at `target/release/zkb`. To put it on your `PATH`:
 
 ```bash
 cargo install --path crates/zkb-cli
 ```
 
-This installs the `zkb` binary to `~/.cargo/bin/`, which should be in your PATH.
+### Docker
 
-### Verify Installation
+The repository includes a multi-stage `Dockerfile` with a `cli` target (entrypoint `zkb`) and a `server` target (runs `zkb serve`, port 3847):
+
+```bash
+docker build --target cli -t zkb .
+docker run --rm zkb --help
+```
+
+### Verify installation
 
 ```bash
 zkb --version
@@ -58,18 +81,24 @@ zkb --help
 
 ## Workspace Structure
 
-zkb is organized as a Cargo workspace with 8 crates:
+zkb is organized as a Cargo workspace under `crates/`:
 
 | Crate | Purpose |
 |-------|---------|
-| `zkb-core` | Domain types, note models, and shared logic |
-| `zkb-storage` | SQLite database, vault config, pack file storage |
-| `zkb-ops` | Business operations (health, synthesis, retrieval) |
-| `zkb-api` | Public API layer consumed by CLI and server |
+| `zkb-core` | Domain types, parsers, quality rules, metric types |
+| `zkb-storage` | SQLite vault, filesystem mirror, write lock, tenant registry, pack files |
+| `zkb-notes` | Note CRUD, attachments, promotion, folgezettel, daily notes, import, templates |
+| `zkb-search` | Full-text search and context retrieval (search + one-hop link expansion) |
+| `zkb-synthesis` | Health scoring, synthesis, graph metrics |
+| `zkb-git` | Git-aware vault reconciliation |
+| `zkb-skills` | Embedded Claude Code skill and install logic |
+| `zkb-templates` | Built-in note templates |
+| `zkb-api` | Shared HTTP request/response types |
 | `zkb-server` | Axum-based HTTP REST server |
-| `zkb-cli` | Clap-based command-line interface (the `zkb` binary) |
-| `zkb-backup` | Backup and restore operations |
+| `zkb-backup` | S3 backup and restore with zstd compression |
 | `zkb-mcp` | Model Context Protocol server for AI agent integration |
+| `zkb-lib` | Single-dependency facade for Rust programs embedding zkb |
+| `zkb-cli` | Clap-based command-line interface (the `zkb` binary) |
 
 ## Build Options
 
@@ -99,11 +128,7 @@ The release build includes:
 
 ## Platform Support
 
-zkb is tested on:
-
-- Linux (x86_64, aarch64)
-- macOS (x86_64, Apple Silicon)
-- Windows (x86_64)
+CI builds and tests zkb on Linux (stable Rust and the 1.88 minimum). Release binaries are built for Linux x86_64, macOS Apple Silicon and Windows x86_64.
 
 ## Dependencies
 
@@ -143,7 +168,7 @@ If you encounter SQLite build errors, ensure you have a C compiler installed:
 
 ### Rust Version
 
-zkb requires Rust 1.85 or later (edition 2024). Check your version:
+zkb requires Rust 1.88 or later (edition 2024). Check your version:
 
 ```bash
 rustc --version

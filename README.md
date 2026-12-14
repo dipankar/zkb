@@ -1,11 +1,83 @@
-# zkb - Zettelkasten Knowledge Base
+# zkb
 
-![Rust](https://img.shields.io/badge/rust-1.88+-orange.svg)
-![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)
+[![CI](https://github.com/dipankar/zkb/actions/workflows/ci.yml/badge.svg)](https://github.com/dipankar/zkb/actions/workflows/ci.yml)
+![Rust 1.88+](https://img.shields.io/badge/rust-1.88+-orange.svg)
+![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)
 
-A strict Zettelkasten CLI built in Rust, designed for AI agents. Multi-tenant, MCP-native, with graph analytics, quality scoring, and S3 backup.
+**A strict Zettelkasten knowledge base that AI agents can drive from the command line or over MCP.**
 
-Follows the methodology from Kadavy's *Digital Zettelkasten* (2021) and Ahrens' *How to Take Smart Notes* (2017).
+zkb is a Rust CLI with isolated multi-tenant knowledge bases, a built-in MCP server, graph analytics, quality scoring and S3 backup. It follows the methodology from Kadavy's *Digital Zettelkasten* (2021) and Ahrens' *How to Take Smart Notes* (2017).
+
+## Features
+
+| Feature | Description |
+|---------|-------------|
+| **Strict Zettelkasten** | 4 note types: permanent, fleeting, literature, structure |
+| **Multi-tenant** | Multiple isolated knowledge bases via `--tenant` |
+| **MCP Server** | 18 tools for AI agent integration (stdio transport) |
+| **Quality Scoring** | Health score (0-100) with 6 weighted metrics |
+| **Synthesis Engine** | Semantic gaps, transitive connections, random walk, tag co-occurrence |
+| **Context Retrieval** | FTS5 search plus the notes the hits link to, in one call |
+| **Graph Analytics** | PageRank, degree centrality, neighbours, shortest path, orphans |
+| **Promotion Workflow** | fleeting -> literature -> permanent with quality gates |
+| **Folgezettel** | Luhmann-style branching IDs for thought threads |
+| **S3 Backup** | Compressed backup/restore to any S3-compatible storage |
+| **Pack File Attachments** | Compact append-only binary format (no loose files, no BLOBs) |
+| **Full-text Search** | FTS5 with porter stemming and unicode support |
+| **Wiki-style Links** | `[[target]]`, `[[target\|display]]`, `[[^citation]]` |
+| **REST API** | Axum HTTP server with JSON responses |
+| **Git-aware vaults** | Reconcile a vault after `git checkout` / `merge` / `pull` |
+
+## Install
+
+**Prebuilt binaries.** [GitHub Releases](https://github.com/dipankar/zkb/releases) has `zkb` binaries for Linux x86_64, macOS Apple Silicon and Windows x86_64. Extract the archive, rename the binary to `zkb` and put it on your `PATH`.
+
+**With Cargo** (Rust 1.88+; zkb is not on crates.io):
+
+```bash
+cargo install --git https://github.com/dipankar/zkb zkb-cli
+```
+
+**From source:**
+
+```bash
+git clone https://github.com/dipankar/zkb.git
+cd zkb
+./install.sh            # builds in release mode, copies zkb to ~/.cargo/bin
+# or: cargo install --path crates/zkb-cli
+```
+
+A multi-stage `Dockerfile` is also included (`docker build --target cli -t zkb .`).
+
+## Quick Start
+
+```bash
+# Create a knowledge base
+zkb tenant create research --description "AI research notes"
+
+# Create notes
+zkb -T research note create "Attention Mechanism" \
+  -c "Self-attention allows each position to attend to all positions [[transformer-architecture]]" \
+  --tag ai --tag nlp
+
+zkb -T research note create "Transformer Architecture" \
+  -c "Based on [[attention-mechanism]], introduced in Vaswani et al." \
+  --note-type literature \
+  --source-url "https://arxiv.org/abs/1706.03762" \
+  --source-authors "Vaswani, Shazeer, Parmar"
+
+# Check knowledge base quality
+zkb -T research health
+
+# Discover connections
+zkb -T research synthesize agenda
+
+# Context retrieval: search hits plus the notes they link to
+zkb -T research retrieve "attention in transformers"
+
+# Start MCP server for AI agent integration
+zkb mcp
+```
 
 ## Architecture
 
@@ -31,58 +103,6 @@ Each tenant is a fully isolated knowledge base. SQLite is the canonical store; a
 - **Read freely** — `rg`, `cat`, `tail`, `wc`, editors all work on `notes/*.md`. Agents and external tools should prefer filesystem reads where possible.
 - **Write through the library** — all mutations go through `zkb-lib` actions (or `NoteService` directly). The library acquires `vault.lock` for the write, updates SQLite in a transaction, then re-emits the mirror file atomically and updates `mirror.state`. Concurrent writers fail fast with `Error::VaultLocked` rather than racing.
 - **Disable mirror** — for embedded/ephemeral KBs, open with `VaultOptions { mirror: false }`.
-
-## Quick Start
-
-```bash
-# Install
-cargo install --path crates/zkb-cli
-
-# Create a knowledge base
-zkb tenant create research --description "AI research notes"
-
-# Create notes
-zkb -T research note create "Attention Mechanism" \
-  -c "Self-attention allows each position to attend to all positions [[transformer-architecture]]" \
-  --tag ai --tag nlp
-
-zkb -T research note create "Transformer Architecture" \
-  -c "Based on [[attention-mechanism]], introduced in Vaswani et al." \
-  --note-type literature \
-  --source-url "https://arxiv.org/abs/1706.03762" \
-  --source-authors "Vaswani, Shazeer, Parmar"
-
-# Check knowledge base quality
-zkb -T research health
-
-# Discover connections
-zkb -T research synthesize agenda
-
-# Multi-hop context retrieval
-zkb -T research retrieve "attention in transformers"
-
-# Start MCP server for AI agent integration
-zkb mcp
-```
-
-## Features
-
-| Feature | Description |
-|---------|-------------|
-| **Strict Zettelkasten** | 4 note types: permanent, fleeting, literature, structure |
-| **Multi-tenant** | Multiple isolated knowledge bases via `--tenant` |
-| **MCP Server** | 18 tools for AI agent integration (stdio transport) |
-| **Quality Scoring** | Health score (0-100) with 6 weighted metrics |
-| **Synthesis Engine** | Semantic gaps, transitive connections, random walk, tag co-occurrence |
-| **Multi-hop Retrieval** | FTS5 search + link expansion for context-aware retrieval |
-| **Graph Analytics** | PageRank, degree centrality, community detection |
-| **Promotion Workflow** | fleeting -> literature -> permanent with quality gates |
-| **Folgezettel** | Luhmann-style branching IDs for thought threads |
-| **S3 Backup** | Compressed backup/restore to any S3-compatible storage |
-| **Pack File Attachments** | Compact append-only binary format (no loose files, no BLOBs) |
-| **Full-text Search** | FTS5 with porter stemming and unicode support |
-| **Wiki-style Links** | `[[target]]`, `[[target\|display]]`, `[[^citation]]` |
-| **REST API** | Axum HTTP server with JSON responses |
 
 ## Note Types
 
@@ -128,7 +148,7 @@ zkb -T <tenant> synthesize explore        # dangling references
 ### Search & Retrieval
 ```
 zkb -T <tenant> search <query>            # full-text search
-zkb -T <tenant> retrieve <query>          # multi-hop context retrieval
+zkb -T <tenant> retrieve <query>          # search hits + linked notes
 zkb -T <tenant> backlinks <slug>          # incoming links
 ```
 
@@ -170,9 +190,11 @@ zkb -T <tenant> serve [--port 3847]       # HTTP REST API
 zkb mcp                                    # MCP server (stdio)
 ```
 
-### Mirror reconciliation
+### Mirror and git reconciliation
 
 ```
+zkb -T <tenant> git status                     # branch, commit, drift and conflict counts
+zkb -T <tenant> git reconcile [--strategy import|overwrite|report]   # after checkout/merge/pull
 zkb -T <tenant> sync-mirror                    # report drifted slugs
 zkb -T <tenant> sync-mirror --strategy overwrite   # discard hand-edits, restore canonical
 zkb -T <tenant> sync-mirror --strategy import      # promote hand-edits into SQLite
@@ -218,7 +240,7 @@ The MCP server exposes zkb as tools for AI agents via stdio transport.
 | `delete_note` | Delete a note |
 | `list_notes` | List with type/tag filtering |
 | `search` | Full-text search |
-| `retrieve_context` | Multi-hop context retrieval |
+| `retrieve_context` | Search hits plus the notes they link to |
 | `health` | Quality score and health report |
 | `synthesize_agenda` | Full discovery agenda |
 | `synthesize_gaps` | Semantic gap suggestions |
@@ -226,6 +248,8 @@ The MCP server exposes zkb as tools for AI agents via stdio transport.
 | `promote` | Promote note type |
 | `backlinks` | Incoming links |
 | `metrics_compute` | PageRank + degree centrality |
+| `git_reconcile` | Reconcile the vault after git checkout/merge/pull |
+| `git_status` | Branch, commit, drift and conflict counts for the vault |
 
 All tools (except `list_tenants`/`create_tenant`) take a `tenant` parameter.
 
@@ -242,12 +266,6 @@ The health score (0-100) measures knowledge base quality:
 | 10% | Sources | % of literature notes with source metadata |
 | 10% | Atomicity | % of notes within word limit |
 
-## Storage
-
-- **Notes & metadata**: SQLite database (`zkb.db`)
-- **Attachments**: Append-only pack file (`attachments.pack`) -- no loose files, no BLOBs
-- **Tenant registry**: Separate SQLite (`tenants.db`)
-
 ## Crate Structure
 
 | Crate | Purpose |
@@ -255,15 +273,16 @@ The health score (0-100) measures knowledge base quality:
 | `zkb-core` | Domain types, parsers, quality rules, metric types |
 | `zkb-storage` | SQLite vault, `Mirror` (filesystem mirror), `WriteGuard` (fs2 lock), `TenantRegistry`, `PackFile` |
 | `zkb-notes` | Note CRUD, attachments, promote, folgezettel, daily notes, import, user templates, graph helpers, research workflow — acquires write lock + emits mirror on writes |
-| `zkb-search` | Full-text search and multi-hop retrieval |
+| `zkb-search` | Full-text search and context retrieval (search + one-hop link expansion) |
 | `zkb-synthesis` | Health scoring, synthesis (gaps/transitive/walk/tags), graph metrics |
+| `zkb-git` | Git-aware vault reconciliation and status |
 | `zkb-skills` | Embedded Claude Code skill packaging + install/manifest logic |
 | `zkb-templates` | Built-in note templates (8 defaults) with pure render API |
 | `zkb-api` | Shared HTTP request/response types |
 | `zkb-server` | Axum REST API server |
 | `zkb-backup` | S3 backup/restore with zstd compression |
 | `zkb-mcp` | MCP server (18 tools via rmcp) |
-| `zkb-lib` | **Single-dependency facade** for external Rust programs — `Zkb` ergonomic wrapper + `actions::*` mirroring every CLI command. Optional `server`/`mcp`/`backup` features. |
+| `zkb-lib` | **Single-dependency facade** for external Rust programs — `Zkb` ergonomic wrapper + `actions::*` mirroring every CLI command. Optional `server`/`mcp`/`backup`/`git` features. |
 | `zkb-cli` | CLI binary (depends only on `zkb-lib`) |
 
 ## Library use (external Rust programs)
@@ -272,8 +291,8 @@ External programs depend on **`zkb-lib`** alone:
 
 ```toml
 [dependencies]
-zkb-lib = { git = "..." }                 # core API
-# zkb-lib = { ..., features = ["full"] }  # add when you need server/mcp/backup
+zkb-lib = { git = "https://github.com/dipankar/zkb" }   # core API
+# add features = ["full"] (or "server", "mcp", "backup", "git") as needed
 ```
 
 ```rust
@@ -292,14 +311,6 @@ let out = actions::note_create(&zkb, actions::NoteCreateArgs {
     title: "Transformer".into(),
     content: "Built on [[attention]]".into(),
     tags: vec!["ai".into()],
-    ..Default::default()
-})?;
-
-// Apply a built-in template
-let applied = actions::template_apply(&zkb, actions::TemplateApplyArgs {
-    template: "meeting-notes".into(),
-    title: "Q3 review".into(),
-    vars: [("attendees".into(), "Alice, Bob".into())].into(),
     ..Default::default()
 })?;
 ```
@@ -324,18 +335,13 @@ let write = read.upgrade()?;          // acquires <vault>/.zkb/vault.lock
 drop(write);                            // releases the lock
 ```
 
-For one-shot writes, the existing `actions::*` / `Zkb::*` methods still work fine
-— they acquire the lock internally. The session API is for callers who want the
-explicit batched lifecycle (`Closed → Reader → Writer → Reader → …`).
+One-shot `actions::*` / `Zkb::*` calls acquire the lock internally.
 
 ### Backend-portable reads via `zkb-core::Storage`
 
-For consumers who want code that works against multiple backends (SQLite today,
-in-memory for tests, a remote API tomorrow), `zkb-core` defines three read
-traits — [`NoteRepository`], [`LinkGraph`], [`SearchIndex`] — plus the
-super-trait `Storage`. The default implementation, `zkb_storage::SqliteStorage`,
-ships with the workspace; alternative backends only need to implement the
-traits.
+`zkb-core` defines three read traits — `NoteRepository`, `LinkGraph`,
+`SearchIndex` — plus the super-trait `Storage`, so read-side code can be generic
+over the backend. The shipped implementation is `zkb_storage::SqliteStorage`.
 
 ```rust
 use zkb_lib::Zkb;
@@ -354,8 +360,7 @@ fn audit<S: NoteRepository + SearchIndex>(s: &S) -> anyhow::Result<()> {
 audit(&storage)?;
 ```
 
-Mutations stay through `Zkb`/`actions::*` — those hold the cross-process lock
-and mirror invariants and aren't part of the trait surface.
+Mutations stay in `Zkb`/`actions::*`, which hold the lock and mirror invariants.
 
 ### Built-in templates
 
@@ -364,16 +369,15 @@ Eight defaults ship in `zkb-templates`: `permanent`, `literature`, `fleeting`, `
 ## Building
 
 ```bash
-# Requirements: Rust 1.88+
+# Requirements: Rust 1.88+, a C compiler and CMake
 cargo build --release
-
-# Run tests (150+ tests)
-cargo test
-
-# Install
-cargo install --path crates/zkb-cli
+cargo test --workspace
 ```
+
+## Documentation
+
+Full CLI, REST API and MCP reference, concepts and tutorials live in [`documentation/docs/`](documentation/docs/index.md) (an MkDocs site: `mkdocs serve -f documentation/mkdocs.yml`). Release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT OR Apache-2.0
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.

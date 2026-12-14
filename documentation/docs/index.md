@@ -1,6 +1,6 @@
 # zkb Documentation
 
-Welcome to **zkb** - a fast, offline-first CLI for building interconnected knowledge bases using the Zettelkasten methodology.
+Welcome to **zkb** - a strict Zettelkasten CLI designed for AI agents. Knowledge bases are stored locally in SQLite, each tenant is isolated, and an MCP server is built in.
 
 ## What is zkb?
 

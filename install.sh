@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 #
 # zkb installation script
-# Builds and installs zkb from source
+# Builds and installs zkb from source.
+# Run from a clone of https://github.com/dipankar/zkb
+# Prebuilt binaries: https://github.com/dipankar/zkb/releases
 #
 
 set -euo pipefail
@@ -83,10 +85,10 @@ fi
 RUST_VERSION=$(rustc --version | cut -d' ' -f2)
 info "Found Rust $RUST_VERSION"
 
-# Check Rust version (need 1.85+)
-REQUIRED_VERSION="1.85.0"
+# Check Rust version (need 1.88+)
+REQUIRED_VERSION="1.88.0"
 if [ "$(printf '%s\n' "$REQUIRED_VERSION" "$RUST_VERSION" | sort -V | head -n1)" != "$REQUIRED_VERSION" ]; then
-    warn "Rust $RUST_VERSION may be too old. zkb requires Rust 1.85+"
+    warn "Rust $RUST_VERSION may be too old. zkb requires Rust 1.88+"
     warn "Consider running: rustup update stable"
 fi
 
@@ -156,9 +158,8 @@ if command -v zkb &> /dev/null; then
     zkb --version
     echo ""
     echo "Get started:"
-    echo "  zkb init my-knowledge-base"
-    echo "  cd my-knowledge-base"
-    echo "  zkb note create --title \"My First Note\""
+    echo "  zkb tenant create my-kb"
+    echo "  zkb -T my-kb note create \"My First Note\" -c \"Hello, Zettelkasten\""
     echo ""
     echo "For help:"
     echo "  zkb --help"

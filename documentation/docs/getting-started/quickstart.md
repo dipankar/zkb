@@ -98,7 +98,7 @@ zkb -T myproject note show what-is-zettelkasten
 # Full-text search
 zkb -T myproject search "zettelkasten"
 
-# Multi-hop context retrieval (follows links for richer results)
+# Context retrieval (search, then follow links one hop)
 zkb -T myproject retrieve "knowledge management"
 ```
 
