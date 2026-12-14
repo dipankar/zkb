@@ -16,6 +16,16 @@ pub enum BackupError {
     #[error("Object store error: {0}")]
     ObjectStore(#[from] object_store::Error),
 
+    /// The S3 client could not be configured (missing region/bucket,
+    /// malformed endpoint, ...).
+    #[error("Backup configuration error: {0}")]
+    Config(String),
+
+    /// A downloaded backup failed verification (checksum mismatch or not a
+    /// valid SQLite database). Nothing was replaced.
+    #[error("Backup integrity check failed: {0}")]
+    Integrity(String),
+
     #[error("Backup error: {0}")]
     Backup(String),
 
