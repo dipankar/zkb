@@ -1,7 +1,7 @@
 # zkb
 
 [![CI](https://github.com/dipankar/zkb/actions/workflows/ci.yml/badge.svg)](https://github.com/dipankar/zkb/actions/workflows/ci.yml)
-![Rust 1.88+](https://img.shields.io/badge/rust-1.88+-orange.svg)
+![Rust 1.89+](https://img.shields.io/badge/rust-1.89+-orange.svg)
 ![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)
 
 **A strict Zettelkasten knowledge base that AI agents can drive from the command line or over MCP.**
@@ -32,7 +32,7 @@ zkb is a Rust CLI with isolated multi-tenant knowledge bases, a built-in MCP ser
 
 **Prebuilt binaries.** [GitHub Releases](https://github.com/dipankar/zkb/releases) has `zkb` binaries for Linux x86_64, macOS Apple Silicon and Windows x86_64. Extract the archive, rename the binary to `zkb` and put it on your `PATH`.
 
-**With Cargo** (Rust 1.88+; zkb is not on crates.io):
+**With Cargo** (Rust 1.89+; zkb is not on crates.io):
 
 ```bash
 cargo install --git https://github.com/dipankar/zkb zkb-cli
@@ -371,7 +371,7 @@ Eight defaults ship in `zkb-templates`: `permanent`, `literature`, `fleeting`, `
 ## Building
 
 ```bash
-# Requirements: Rust 1.88+, a C compiler and CMake
+# Requirements: Rust 1.89+, a C compiler and CMake
 cargo build --release
 cargo test --workspace
 ```
