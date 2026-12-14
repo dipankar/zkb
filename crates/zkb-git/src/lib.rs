@@ -5,7 +5,10 @@
 //! manage `.gitignore` entries for runtime files.
 
 #![deny(unsafe_code)]
-#![warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg_attr(
+    not(test),
+    warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
 
 mod conflict;
 mod context;

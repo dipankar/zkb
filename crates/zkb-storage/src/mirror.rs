@@ -51,6 +51,19 @@ pub struct MirrorState {
     pub checksums: HashMap<String, String>,
 }
 
+/// Result of [`Mirror::status`] for one note.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MirrorFileStatus {
+    /// The file matches what the library would write from SQLite.
+    Current,
+    /// The file was changed (or deleted) outside the library since the last write.
+    HandEdited,
+    /// The file is untouched since the library wrote it, but SQLite has moved on.
+    Stale,
+    /// No file and no record of ever writing one.
+    Missing,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub enum DriftAction {
     /// Discard hand-edits and overwrite with canonical SQLite content.
@@ -131,6 +144,7 @@ impl Mirror {
         body: &str,
         drift_action: DriftAction,
     ) -> StorageResult<String> {
+        ensure_safe_slug(&frontmatter.slug)?;
         self.ensure_dir()?;
         let slug = frontmatter.slug.clone();
         let path = self.slug_path(&slug);
@@ -166,6 +180,7 @@ impl Mirror {
 
     /// Remove a slug from the mirror (and its checksum entry).
     pub fn delete_note(&self, slug: &str) -> StorageResult<()> {
+        ensure_safe_slug(slug)?;
         let path = self.slug_path(slug);
         if path.exists() {
             fs::remove_file(&path)?;
@@ -195,6 +210,63 @@ impl Mirror {
         Ok(Some(split_frontmatter(&raw)))
     }
 
+    /// Compare the mirror file for `frontmatter.slug` with what the library
+    /// would write for the given canonical (SQLite) frontmatter and body.
+    ///
+    /// Unlike [`Self::detect_drift`], which only notices hand-edits, this also
+    /// catches the mirror falling *behind* SQLite (e.g. a crash between the
+    /// SQLite commit and the mirror write, a restored database, or a vault
+    /// that was written with the mirror disabled).
+    pub fn status(
+        &self,
+        frontmatter: &MirrorFrontmatter,
+        body: &str,
+    ) -> StorageResult<MirrorFileStatus> {
+        ensure_safe_slug(&frontmatter.slug)?;
+        let path = self.slug_path(&frontmatter.slug);
+        let state = self.load_state();
+        let known = state.checksums.get(&frontmatter.slug);
+        if !path.exists() {
+            return Ok(if known.is_some() {
+                MirrorFileStatus::HandEdited
+            } else {
+                MirrorFileStatus::Missing
+            });
+        }
+        let on_disk = fs::read(&path)?;
+        let actual = blake3::hash(&on_disk).to_hex().to_string();
+        let expected = Self::render(frontmatter, body)?;
+        if on_disk == expected.as_bytes() {
+            return Ok(MirrorFileStatus::Current);
+        }
+        match known {
+            Some(k) if *k == actual => Ok(MirrorFileStatus::Stale),
+            _ => Ok(MirrorFileStatus::HandEdited),
+        }
+    }
+
+    /// Slugs of `notes/*.md` files on disk (excluding temp files).
+    pub fn files_on_disk(&self) -> StorageResult<Vec<String>> {
+        let mut slugs = Vec::new();
+        let entries = match fs::read_dir(&self.notes_dir) {
+            Ok(e) => e,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(slugs),
+            Err(e) => return Err(e.into()),
+        };
+        for entry in entries {
+            let name = entry?.file_name();
+            let Some(name) = name.to_str() else { continue };
+            if name.starts_with('.') {
+                continue;
+            }
+            if let Some(slug) = name.strip_suffix(".md") {
+                slugs.push(slug.to_string());
+            }
+        }
+        slugs.sort();
+        Ok(slugs)
+    }
+
     /// Return slugs whose on-disk file diverges from the last-known checksum.
     pub fn detect_drift(&self) -> StorageResult<Vec<String>> {
         let state = self.load_state();
@@ -213,6 +285,20 @@ impl Mirror {
         }
         Ok(drifted)
     }
+}
+
+/// Refuse slugs that would escape `notes/` or create hidden files.
+fn ensure_safe_slug(slug: &str) -> StorageResult<()> {
+    if slug.is_empty()
+        || slug.starts_with('.')
+        || slug.contains(['/', '\\'])
+        || slug.chars().any(char::is_control)
+    {
+        return Err(StorageError::InvalidPath(format!(
+            "slug {slug:?} is not a safe mirror file name"
+        )));
+    }
+    Ok(())
 }
 
 /// Split a mirror-file string into `(frontmatter_yaml, body)`. If no

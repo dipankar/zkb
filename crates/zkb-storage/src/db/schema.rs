@@ -14,6 +14,10 @@ use crate::error::{StorageError, StorageResult};
 /// - 4: Pack file attachments (pack_offset, alt_text)
 const SCHEMA_VERSION: i32 = 4;
 
+/// How long a connection waits on another connection's lock before
+/// returning `SQLITE_BUSY`.
+const BUSY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// Database wrapper for SQLite operations
 pub struct Database {
     conn: Connection,
@@ -23,6 +27,10 @@ impl Database {
     /// Open or create a database at the given path
     pub fn open(path: impl AsRef<Path>) -> StorageResult<Self> {
         let conn = Connection::open(path)?;
+        // Another process (a CLI invocation, the MCP server, `zkb serve`) may
+        // hold a SQLite write lock briefly. Wait for it instead of failing
+        // immediately with SQLITE_BUSY.
+        conn.busy_timeout(BUSY_TIMEOUT)?;
         let db = Self { conn };
         db.init()?;
         Ok(db)
@@ -130,6 +138,35 @@ impl Database {
             }
             Err(e) => {
                 self.conn.execute("ROLLBACK", []).ok();
+                Err(e)
+            }
+        }
+    }
+
+    /// Run `f` atomically: every statement it executes on this database is
+    /// committed together or rolled back together if `f` returns `Err`.
+    ///
+    /// Implemented with a SQLite `SAVEPOINT`, so calls nest safely (an inner
+    /// `atomic` inside an outer one becomes a nested savepoint) and the
+    /// closure keeps using the ordinary repository accessors (`notes()`,
+    /// `links()`, ...) rather than a separate transaction handle.
+    pub fn atomic<T, E, F>(&self, f: F) -> Result<T, E>
+    where
+        F: FnOnce() -> Result<T, E>,
+        E: From<rusqlite::Error>,
+    {
+        self.conn.execute_batch("SAVEPOINT zkb_atomic")?;
+        match f() {
+            Ok(value) => {
+                self.conn.execute_batch("RELEASE zkb_atomic")?;
+                Ok(value)
+            }
+            Err(e) => {
+                // ROLLBACK TO undoes the work but leaves the savepoint open;
+                // RELEASE then closes it (a no-op commit of nothing).
+                let _ = self
+                    .conn
+                    .execute_batch("ROLLBACK TO zkb_atomic; RELEASE zkb_atomic");
                 Err(e)
             }
         }
@@ -382,5 +419,52 @@ mod tests {
         let db = Database::in_memory().unwrap();
         let version = db.get_schema_version().unwrap();
         assert_eq!(version, SCHEMA_VERSION);
+    }
+
+    fn tag_count(db: &Database) -> i64 {
+        db.conn()
+            .query_row("SELECT COUNT(*) FROM tags", [], |r| r.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn atomic_commits_on_ok() {
+        let db = Database::in_memory().unwrap();
+        db.atomic(|| -> StorageResult<()> {
+            db.tags().get_or_create("kept")?;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(tag_count(&db), 1);
+    }
+
+    #[test]
+    fn atomic_rolls_back_on_err() {
+        let db = Database::in_memory().unwrap();
+        let result = db.atomic(|| -> StorageResult<()> {
+            db.tags().get_or_create("discarded")?;
+            Err(StorageError::Migration("boom".into()))
+        });
+        assert!(result.is_err());
+        assert_eq!(tag_count(&db), 0);
+        // The connection is usable (no dangling savepoint) afterwards.
+        db.tags().get_or_create("after").unwrap();
+        assert_eq!(tag_count(&db), 1);
+    }
+
+    #[test]
+    fn atomic_nests() {
+        let db = Database::in_memory().unwrap();
+        db.atomic(|| -> StorageResult<()> {
+            db.tags().get_or_create("outer")?;
+            let inner = db.atomic(|| -> StorageResult<()> {
+                db.tags().get_or_create("inner")?;
+                Err(StorageError::Migration("inner fails".into()))
+            });
+            assert!(inner.is_err());
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(tag_count(&db), 1);
     }
 }

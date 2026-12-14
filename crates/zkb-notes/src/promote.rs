@@ -37,6 +37,7 @@ impl<'a> PromoteService<'a> {
         to_type: NoteType,
         context: Option<String>,
     ) -> NotesResult<PromotionResult> {
+        let _write_guard = self.vault.lock_for_write()?;
         let note_service = NoteService::new(self.vault);
         let note = note_service
             .get(identifier)?
@@ -56,6 +57,7 @@ impl<'a> PromoteService<'a> {
         let now = Utc::now();
         let conn = self.vault.db().conn();
 
+        self.vault.db().atomic(|| -> NotesResult<()> {
         conn.execute(
             "UPDATE notes SET note_type = ?1, promoted_from = ?2, promoted_at = ?3, updated_at = ?4 WHERE id = ?5",
             rusqlite::params![
@@ -80,6 +82,14 @@ impl<'a> PromoteService<'a> {
                 context,
             ],
         )?;
+        Ok(())
+        })?;
+
+        // Keep the grep-friendly mirror's frontmatter (`note_type`,
+        // `updated_at`) in step with SQLite.
+        if let Some(updated) = note_service.get(&note.meta.id.to_string())? {
+            note_service.mirror_write(&updated, zkb_storage::DriftAction::Overwrite)?;
+        }
 
         // Quality warnings for the promoted note
         let mut warnings = Vec::new();
@@ -160,6 +170,28 @@ mod tests {
         // Verify the note type changed
         let note = note_service.get("quick-idea").unwrap().unwrap();
         assert_eq!(note.meta.note_type, NoteType::Permanent);
+    }
+
+    #[test]
+    fn test_promote_updates_mirror_without_drift() {
+        let (vault, dir) = setup();
+        let note_service = NoteService::new(&vault);
+        note_service
+            .create(CreateNoteRequest {
+                title: "Mirror Me".to_string(),
+                content: "Body [[x]]".to_string(),
+                note_type: NoteType::Fleeting,
+                ..Default::default()
+            })
+            .unwrap();
+
+        PromoteService::new(&vault)
+            .promote("mirror-me", NoteType::Permanent, None)
+            .unwrap();
+
+        let mirror = std::fs::read_to_string(dir.path().join("notes/mirror-me.md")).unwrap();
+        assert!(mirror.contains("note_type: permanent"), "{mirror}");
+        assert!(vault.mirror().unwrap().detect_drift().unwrap().is_empty());
     }
 
     #[test]

@@ -8,7 +8,7 @@ use zkb_core::{
     quality,
 };
 use zkb_storage::{
-    DriftAction, MirrorFrontmatter, Vault,
+    DriftAction, MirrorFileStatus, MirrorFrontmatter, Vault,
     db::{LinkRecord, NoteFilter, NoteRecord, SortOrder},
 };
 
@@ -98,23 +98,66 @@ impl<'a> NoteService<'a> {
     /// Best-effort write of a note's mirror file (if mirroring is enabled).
     /// Errors here are propagated so callers see drift / lock issues immediately
     /// — but the SQLite write has already committed, so the canonical store is intact.
-    fn mirror_write(&self, note: &Note, drift: DriftAction) -> NotesResult<()> {
+    pub(crate) fn mirror_write(&self, note: &Note, drift: DriftAction) -> NotesResult<()> {
         if let Some(m) = self.vault.mirror() {
-            let fm = MirrorFrontmatter {
-                id: note.meta.id.to_string(),
-                title: note.meta.title.clone(),
-                slug: note.meta.slug.to_string(),
-                note_type: note.meta.note_type.to_string(),
-                tags: note.tags.clone(),
-                created_at: note.meta.created_at.to_rfc3339(),
-                updated_at: note.meta.updated_at.to_rfc3339(),
-                source_url: note.meta.source_url.clone(),
-                source_authors: note.meta.source_authors.clone(),
-                folgezettel_id: note.meta.folgezettel_id.clone(),
-            };
-            m.write_note(&fm, &note.content, drift)?;
+            m.write_note(&mirror_frontmatter(note), &note.content, drift)?;
         }
         Ok(())
+    }
+
+    /// Re-render one note's mirror file from SQLite without touching SQLite
+    /// (no `updated_at` bump, no link/tag rewrite). Returns `false` if the
+    /// note does not exist. Discards any hand-edits to that file.
+    pub fn rewrite_mirror(&self, identifier: &str) -> NotesResult<bool> {
+        let _write_guard = self.vault.lock_for_write()?;
+        match self.get(identifier)? {
+            Some(note) => {
+                self.mirror_write(&note, DriftAction::Overwrite)?;
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    /// Compare every note in SQLite with its mirror file, and list mirror
+    /// files with no note behind them. Read-only.
+    pub fn mirror_audit(&self) -> NotesResult<MirrorAudit> {
+        let mut audit = MirrorAudit::default();
+        let Some(mirror) = self.vault.mirror() else {
+            return Ok(audit);
+        };
+        let records = self.vault.db().notes().list(
+            &NoteFilter::default(),
+            SortOrder::default(),
+            i64::MAX as usize,
+            0,
+        )?;
+        let mut known = std::collections::HashSet::new();
+        for record in records {
+            known.insert(record.slug.clone());
+            let Some(note) = self.get(&record.id)? else {
+                continue;
+            };
+            match mirror.status(&mirror_frontmatter(&note), &note.content) {
+                Ok(MirrorFileStatus::Current) => {}
+                Ok(MirrorFileStatus::HandEdited) => audit.hand_edited.push(record.slug),
+                Ok(MirrorFileStatus::Stale) => audit.stale.push(record.slug),
+                Ok(MirrorFileStatus::Missing) => audit.missing.push(record.slug),
+                // Legacy notes whose slug is not a safe file name are never
+                // mirrored; nothing to compare.
+                Err(zkb_storage::StorageError::InvalidPath(_)) => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        audit.orphaned = mirror
+            .files_on_disk()?
+            .into_iter()
+            .filter(|slug| !known.contains(slug))
+            .collect();
+        audit.hand_edited.sort();
+        audit.stale.sort();
+        audit.missing.sort();
+        Ok(audit)
     }
 
     fn mirror_delete(&self, slug: &str) -> NotesResult<()> {
@@ -134,6 +177,7 @@ impl<'a> NoteService<'a> {
             .slug
             .map(Slug::from_string)
             .unwrap_or_else(|| Slug::from_title(&request.title));
+        validate_slug(slug.as_str())?;
 
         // Check for duplicate slug
         if self.vault.db().notes().slug_exists(slug.as_str())? {
@@ -201,46 +245,52 @@ impl<'a> NoteService<'a> {
             promoted_at: None,
         };
 
-        self.vault.db().notes().insert(&record)?;
+        // All SQLite writes for this note commit together or not at all.
+        self.vault.db().atomic(|| -> NotesResult<()> {
+            self.vault.db().notes().insert(&record)?;
 
-        // Insert tags
-        for tag in &tags {
-            let tag_id = self.vault.db().tags().get_or_create(tag)?;
-            self.vault.db().tags().link_note(&id.to_string(), tag_id)?;
-        }
+            // Insert tags
+            for tag in &tags {
+                let tag_id = self.vault.db().tags().get_or_create(tag)?;
+                self.vault.db().tags().link_note(&id.to_string(), tag_id)?;
+            }
 
-        // Insert links
-        for link in &wikilinks {
-            let link_record = LinkRecord {
-                id: None,
-                source_note_id: id.to_string(),
-                target_slug: link.target_slug.to_string(),
-                target_note_id: self
-                    .vault
-                    .db()
-                    .notes()
-                    .get_by_slug(link.target_slug.as_str())?
-                    .map(|n| n.id),
-                link_text: link.display_text.clone(),
-                context: link.context.clone(),
-                line_number: Some(link.line_number),
-                link_type: link.link_type.to_string(),
-                created_at: now.to_rfc3339(),
-            };
-            self.vault.db().links().insert(&link_record)?;
-        }
+            // Insert links
+            for link in &wikilinks {
+                let link_record = LinkRecord {
+                    id: None,
+                    source_note_id: id.to_string(),
+                    target_slug: link.target_slug.to_string(),
+                    target_note_id: self
+                        .vault
+                        .db()
+                        .notes()
+                        .get_by_slug(link.target_slug.as_str())?
+                        .map(|n| n.id),
+                    link_text: link.display_text.clone(),
+                    context: link.context.clone(),
+                    line_number: Some(link.line_number),
+                    link_type: link.link_type.to_string(),
+                    created_at: now.to_rfc3339(),
+                };
+                self.vault.db().links().insert(&link_record)?;
+            }
 
-        // Resolve pending links pointing to this note
-        self.vault
-            .db()
-            .links()
-            .resolve_pending(slug.as_str(), &id.to_string())?;
+            // Resolve pending links pointing to this note
+            self.vault
+                .db()
+                .links()
+                .resolve_pending(slug.as_str(), &id.to_string())?;
 
-        // Index for full-text search
-        self.vault
-            .db()
-            .fts()
-            .index(&id.to_string(), &request.title, &request.content, &tags)?;
+            // Index for full-text search
+            self.vault.db().fts().index(
+                &id.to_string(),
+                &request.title,
+                &request.content,
+                &tags,
+            )?;
+            Ok(())
+        })?;
 
         // Run quality checks
         let mut warnings = Vec::new();
@@ -401,51 +451,54 @@ impl<'a> NoteService<'a> {
             promoted_at: existing.meta.promoted_at.map(|dt| dt.to_rfc3339()),
         };
 
-        self.vault.db().notes().update(&record)?;
+        self.vault.db().atomic(|| -> NotesResult<()> {
+            self.vault.db().notes().update(&record)?;
 
-        // Update tags
-        self.vault
-            .db()
-            .tags()
-            .clear_note_tags(&existing.meta.id.to_string())?;
-        for tag in &tags {
-            let tag_id = self.vault.db().tags().get_or_create(tag)?;
+            // Update tags
             self.vault
                 .db()
                 .tags()
-                .link_note(&existing.meta.id.to_string(), tag_id)?;
-        }
-
-        // Update links
-        self.vault
-            .db()
-            .links()
-            .delete_from_source(&existing.meta.id.to_string())?;
-        for link in &wikilinks {
-            let link_record = LinkRecord {
-                id: None,
-                source_note_id: existing.meta.id.to_string(),
-                target_slug: link.target_slug.to_string(),
-                target_note_id: self
-                    .vault
+                .clear_note_tags(&existing.meta.id.to_string())?;
+            for tag in &tags {
+                let tag_id = self.vault.db().tags().get_or_create(tag)?;
+                self.vault
                     .db()
-                    .notes()
-                    .get_by_slug(link.target_slug.as_str())?
-                    .map(|n| n.id),
-                link_text: link.display_text.clone(),
-                context: link.context.clone(),
-                line_number: Some(link.line_number),
-                link_type: link.link_type.to_string(),
-                created_at: now.to_rfc3339(),
-            };
-            self.vault.db().links().insert(&link_record)?;
-        }
+                    .tags()
+                    .link_note(&existing.meta.id.to_string(), tag_id)?;
+            }
 
-        // Update FTS index
-        self.vault
-            .db()
-            .fts()
-            .index(&existing.meta.id.to_string(), &title, &content, &tags)?;
+            // Update links
+            self.vault
+                .db()
+                .links()
+                .delete_from_source(&existing.meta.id.to_string())?;
+            for link in &wikilinks {
+                let link_record = LinkRecord {
+                    id: None,
+                    source_note_id: existing.meta.id.to_string(),
+                    target_slug: link.target_slug.to_string(),
+                    target_note_id: self
+                        .vault
+                        .db()
+                        .notes()
+                        .get_by_slug(link.target_slug.as_str())?
+                        .map(|n| n.id),
+                    link_text: link.display_text.clone(),
+                    context: link.context.clone(),
+                    line_number: Some(link.line_number),
+                    link_type: link.link_type.to_string(),
+                    created_at: now.to_rfc3339(),
+                };
+                self.vault.db().links().insert(&link_record)?;
+            }
+
+            // Update FTS index
+            self.vault
+                .db()
+                .fts()
+                .index(&existing.meta.id.to_string(), &title, &content, &tags)?;
+            Ok(())
+        })?;
 
         let updated = self
             .get(&existing.meta.id.to_string())?
@@ -468,11 +521,14 @@ impl<'a> NoteService<'a> {
                 let id = note.meta.id.to_string();
                 let slug = note.meta.slug.to_string();
 
-                // Remove from FTS
-                self.vault.db().fts().remove(&id)?;
+                self.vault.db().atomic(|| -> NotesResult<()> {
+                    // Remove from FTS
+                    self.vault.db().fts().remove(&id)?;
 
-                // Delete note (cascades to tags and links)
-                self.vault.db().notes().delete(&id)?;
+                    // Delete note (cascades to tags and links)
+                    self.vault.db().notes().delete(&id)?;
+                    Ok(())
+                })?;
 
                 // Remove the mirror file (best-effort).
                 self.mirror_delete(&slug)?;
@@ -545,6 +601,54 @@ impl<'a> NoteService<'a> {
     }
 }
 
+/// Mirror/SQLite comparison produced by [`NoteService::mirror_audit`].
+#[derive(Debug, Clone, Default, serde::Serialize)]
+pub struct MirrorAudit {
+    /// Mirror file edited or deleted outside zkb since zkb last wrote it.
+    pub hand_edited: Vec<String>,
+    /// Mirror file untouched but older than the SQLite note.
+    pub stale: Vec<String>,
+    /// Note exists in SQLite but no mirror file was ever written.
+    pub missing: Vec<String>,
+    /// `notes/<slug>.md` exists but no note has that slug.
+    pub orphaned: Vec<String>,
+}
+
+fn mirror_frontmatter(note: &Note) -> MirrorFrontmatter {
+    MirrorFrontmatter {
+        id: note.meta.id.to_string(),
+        title: note.meta.title.clone(),
+        slug: note.meta.slug.to_string(),
+        note_type: note.meta.note_type.to_string(),
+        tags: note.tags.clone(),
+        created_at: note.meta.created_at.to_rfc3339(),
+        updated_at: note.meta.updated_at.to_rfc3339(),
+        source_url: note.meta.source_url.clone(),
+        source_authors: note.meta.source_authors.clone(),
+        folgezettel_id: note.meta.folgezettel_id.clone(),
+    }
+}
+
+/// Reject slugs that cannot be used safely as a mirror file name
+/// (`notes/<slug>.md`): empty, path separators, a leading dot (hidden files,
+/// `..`), or control characters. Titles that slugify to nothing (e.g. "!!!")
+/// also land here and need an explicit `slug`.
+pub fn validate_slug(slug: &str) -> NotesResult<()> {
+    let bad = slug.is_empty()
+        || slug.len() > 200
+        || slug.starts_with('.')
+        || slug
+            .chars()
+            .any(|c| c == '/' || c == '\\' || c == ':' || c.is_control());
+    if bad {
+        return Err(NotesError::InvalidInput(format!(
+            "invalid slug {slug:?}: must be non-empty, at most 200 bytes, not start with '.', \
+             and contain no '/', '\\', ':' or control characters"
+        )));
+    }
+    Ok(())
+}
+
 /// Backlink information
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct BacklinkInfo {
@@ -565,6 +669,109 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let vault = Vault::init(dir.path(), VaultConfig::default()).unwrap();
         (vault, dir)
+    }
+
+    fn req(title: &str, content: &str) -> CreateNoteRequest {
+        CreateNoteRequest {
+            title: title.to_string(),
+            content: content.to_string(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn rejects_unsafe_slugs() {
+        let (vault, dir) = setup();
+        let service = NoteService::new(&vault);
+        for bad in ["../escape", "a/b", ".hidden", "", "x\\y"] {
+            let mut r = req("T", "c");
+            r.slug = Some(bad.to_string());
+            let err = service.create(r).unwrap_err();
+            assert!(matches!(err, NotesError::InvalidInput(_)), "{bad}: {err}");
+        }
+        // A title that slugifies to nothing needs an explicit slug.
+        assert!(matches!(
+            service.create(req("!!!", "c")).unwrap_err(),
+            NotesError::InvalidInput(_)
+        ));
+        assert!(!dir.path().join("escape.md").exists());
+        assert_eq!(vault.db().stats().unwrap().note_count, 0);
+    }
+
+    #[test]
+    fn failed_create_leaves_no_partial_rows() {
+        let (vault, _dir) = setup();
+        let service = NoteService::new(&vault);
+        // Make the FTS step (the last SQL write in `create`) fail.
+        vault
+            .db()
+            .conn()
+            .execute_batch("DROP TABLE notes_fts")
+            .unwrap();
+        let err = service.create(req("Partial", "body #tag [[other]]"));
+        assert!(err.is_err());
+        let stats = vault.db().stats().unwrap();
+        assert_eq!(stats.note_count, 0, "note row must be rolled back");
+        assert_eq!(stats.link_count, 0, "link rows must be rolled back");
+        assert!(service.get("partial").unwrap().is_none());
+    }
+
+    #[test]
+    fn mirror_audit_finds_stale_missing_orphaned_and_hand_edited() {
+        let (vault, dir) = setup();
+        let service = NoteService::new(&vault);
+        for t in ["Alpha", "Beta", "Gamma"] {
+            service.create(req(t, "body")).unwrap();
+        }
+        assert!(
+            service.mirror_audit().unwrap().stale.is_empty(),
+            "fresh notes must audit clean"
+        );
+
+        let notes = dir.path().join("notes");
+        // SQLite moves on without the mirror (e.g. crash after commit).
+        vault
+            .db()
+            .conn()
+            .execute(
+                "UPDATE notes SET title = 'Alpha 2' WHERE slug = 'alpha'",
+                [],
+            )
+            .unwrap();
+        // Hand edit, and a file nobody owns.
+        std::fs::write(notes.join("beta.md"), "edited by hand").unwrap();
+        std::fs::write(notes.join("stray.md"), "no note").unwrap();
+        // Mirror file and state entry gone (as if never written).
+        std::fs::remove_file(notes.join("gamma.md")).unwrap();
+        let mirror = vault.mirror().unwrap();
+        let state = dir.path().join(".zkb/mirror.state");
+        let json = std::fs::read_to_string(&state).unwrap();
+        let mut parsed: zkb_storage::MirrorState = serde_json::from_str(&json).unwrap();
+        parsed.checksums.remove("gamma");
+        std::fs::write(&state, serde_json::to_string(&parsed).unwrap()).unwrap();
+
+        let audit = service.mirror_audit().unwrap();
+        assert_eq!(audit.stale, vec!["alpha"]);
+        assert_eq!(audit.hand_edited, vec!["beta"]);
+        assert_eq!(audit.missing, vec!["gamma"]);
+        assert_eq!(audit.orphaned, vec!["stray"]);
+
+        for slug in ["alpha", "beta", "gamma"] {
+            assert!(service.rewrite_mirror(slug).unwrap());
+        }
+        let audit = service.mirror_audit().unwrap();
+        assert!(audit.stale.is_empty() && audit.hand_edited.is_empty() && audit.missing.is_empty());
+        assert!(mirror.detect_drift().unwrap().is_empty());
+    }
+
+    #[test]
+    fn create_inside_write_session_does_not_self_lock() {
+        let (vault, _dir) = setup();
+        let _session = vault.write_session().unwrap();
+        let service = NoteService::new(&vault);
+        service.create(req("Batched", "one")).unwrap();
+        service.create(req("Batched Two", "two")).unwrap();
+        assert_eq!(vault.db().stats().unwrap().note_count, 2);
     }
 
     #[test]

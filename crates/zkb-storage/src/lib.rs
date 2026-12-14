@@ -8,7 +8,10 @@
 //!
 //! Multi-tenant support via [`TenantRegistry`].
 
-#![warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg_attr(
+    not(test),
+    warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
 
 pub mod db;
 pub mod error;
@@ -24,8 +27,11 @@ pub mod vault;
 pub use db::Database;
 pub use error::{StorageError, StorageResult};
 pub use lock::WriteGuard;
-pub use mirror::{DriftAction, Mirror, MirrorFrontmatter, MirrorState};
+pub use mirror::{DriftAction, Mirror, MirrorFileStatus, MirrorFrontmatter, MirrorState};
 pub use root::resolve_root;
+/// Re-exported so callers can inspect [`StorageError::Database`] causes
+/// (e.g. `SQLITE_BUSY`) without a separate, possibly mismatched dependency.
+pub use rusqlite;
 pub use session::{Closed, ReadSession, Reader, VaultState, WriteSession, Writer};
 pub use sqlite_storage::SqliteStorage;
 pub use tenant::{Tenant, TenantRegistry};
