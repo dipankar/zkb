@@ -380,6 +380,12 @@ cargo test --workspace
 
 Full CLI, REST API and MCP reference, concepts and tutorials live in [`documentation/docs/`](documentation/docs/index.md) (an MkDocs site: `mkdocs serve -f documentation/mkdocs.yml`). Release notes are in [CHANGELOG.md](CHANGELOG.md).
 
+## Releasing
+
+1. Move the `[Unreleased]` entries in `CHANGELOG.md` into a new `## [X.Y.Z] - YYYY-MM-DD` section.
+2. Tag the release and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The release workflow creates the GitHub Release with that CHANGELOG section as its notes, then builds the binaries and the Docker image. If the section is missing, the release job fails and nothing is built or pushed.
+
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.
