@@ -47,7 +47,7 @@ blake3 = "1"
 # HTTP server
 axum = { version = "0.8", features = ["macros"] }
 tower = "0.5"
-tower-http = { version = "0.6", features = ["cors", "trace", "fs"] }
+tower-http = { version = "0.7", features = ["cors", "trace", "fs"] }
 
 # CLI
 clap = { version = "4", features = ["derive", "env", "wrap_help"] }
@@ -57,13 +57,13 @@ indicatif = "0.18"
 
 # Parsing
 regex = "1"
-nom = "7"
+nom = "8"
 
 # Time
 chrono = { version = "0.4", features = ["serde"] }
 
 # IDs
-ulid = { version = "1", features = ["serde"] }
+ulid = { version = "3", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }
 
 # Error handling
@@ -75,7 +75,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 
 # Paths
-dirs = "6"
+dirs = "7"
 
 # File patterns
 glob = "0.3"
@@ -85,13 +85,13 @@ mime_guess = "2"
 
 # Skill embedding
 rust-embed = "8"
-toml = "0.8"
+toml = "1.2"
 
 # Object storage
 object_store = { version = "0.14", features = ["aws"] }
 
 # Compression
-zstd = "0.13"
+zstd = "0.14"
 
 # Async utilities
 futures = "0.3"
