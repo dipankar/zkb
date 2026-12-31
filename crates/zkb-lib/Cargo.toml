@@ -37,5 +37,8 @@ backup = ["dep:zkb-backup"]
 git = ["dep:zkb-git"]
 full = ["server", "mcp", "backup", "git"]
 
+[dev-dependencies]
+tempfile = { workspace = true }
+
 [lints]
 workspace = true

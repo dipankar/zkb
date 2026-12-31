@@ -126,10 +126,24 @@ impl<'a> Tags<'a> {
         Ok(tags)
     }
 
-    /// Rename a tag
+    /// Rename a tag, merging note associations if the destination exists.
     pub fn rename(&self, old_name: &str, new_name: &str) -> StorageResult<bool> {
         let old_normalized = old_name.trim().to_lowercase();
         let new_normalized = new_name.trim().to_lowercase();
+
+        if old_normalized != new_normalized
+            && let Some(target) = self.get_by_name(&new_normalized)?
+        {
+            // A note can already have both tags. Deleting the source cascades
+            // to its note_tags rows, leaving one link per note on the target.
+            self.conn.execute(
+                "INSERT OR IGNORE INTO note_tags (note_id, tag_id)
+                 SELECT note_id, ?1 FROM note_tags
+                 WHERE tag_id = (SELECT id FROM tags WHERE name = ?2)",
+                params![target.id, old_normalized],
+            )?;
+            return self.delete(&old_normalized);
+        }
 
         let rows = self.conn.execute(
             "UPDATE tags SET name = ?1 WHERE name = ?2",

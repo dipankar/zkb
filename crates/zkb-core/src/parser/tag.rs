@@ -36,6 +36,28 @@ pub fn extract_tags(content: &str) -> Vec<String> {
     result
 }
 
+/// Rewrite complete inline tags using the same boundaries as extraction.
+/// Return `None` for notes that only carry the tag in their metadata.
+pub fn rename_inline_tag(content: &str, old: &str, new: &str) -> Option<String> {
+    let mut result = String::new();
+    let mut start = 0;
+    for tag in EXTRACT_TAG_RE
+        .captures_iter(content)
+        .filter_map(|cap| cap.get(1))
+    {
+        if tag.as_str().eq_ignore_ascii_case(old) {
+            result.push_str(&content[start..tag.start()]);
+            result.push_str(new);
+            start = tag.end();
+        }
+    }
+    if start == 0 {
+        return None;
+    }
+    result.push_str(&content[start..]);
+    Some(result)
+}
+
 /// Check if content contains a specific tag
 pub fn has_tag(content: &str, tag: &str) -> bool {
     let normalized = tag.trim().to_lowercase();

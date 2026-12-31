@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `zkb tag rename` now rewrites matching inline tags, refreshes affected mirrors and search results, and merges into an existing destination tag.
+
 ### Security
 - Upgraded dependencies to clear current RustSec advisories: rusqlite 0.44 (bundled SQLite via libsqlite3-sys 0.41), object_store 0.14 (quick-xml 0.41), rmcp 3, git2 0.21, and indicatif 0.18 (drops the unmaintained number_prefix)
 
