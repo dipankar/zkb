@@ -361,6 +361,13 @@ pub enum MetricsCommands {
     },
 }
 
+#[derive(ValueEnum, Clone, Copy)]
+pub enum NoteSort {
+    Updated,
+    Created,
+    Title,
+}
+
 #[derive(Subcommand)]
 pub enum NoteCommands {
     /// Create a new note
@@ -441,9 +448,9 @@ pub enum NoteCommands {
         #[arg(short, long)]
         tag: Option<String>,
 
-        /// Sort order (updated, created, title)
-        #[arg(long, default_value = "updated")]
-        sort: String,
+        /// Sort by newest update, newest creation, or title (A-Z)
+        #[arg(long, value_enum, default_value_t = NoteSort::Updated)]
+        sort: NoteSort,
 
         /// Maximum results
         #[arg(short, long, default_value = "50")]

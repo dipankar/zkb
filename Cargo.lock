@@ -3368,6 +3368,7 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror",
  "zkb-backup",
  "zkb-core",

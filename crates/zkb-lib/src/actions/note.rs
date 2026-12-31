@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use zkb_core::NoteType;
 use zkb_notes::crud::{CreateNoteRequest, NoteService, NoteSummary, UpdateNoteRequest};
+use zkb_storage::db::SortOrder;
 
 use crate::{Error, Result};
 
@@ -148,10 +149,21 @@ pub fn note_delete(vault: &zkb_storage::Vault, args: NoteDeleteArgs) -> Result<N
     Ok(NoteDeleteOutput { deleted })
 }
 
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NoteSort {
+    #[default]
+    Updated,
+    Created,
+    Title,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct NoteListArgs {
     pub note_type: Option<String>,
     pub tag: Option<String>,
+    #[serde(default)]
+    pub sort: NoteSort,
     #[serde(default = "default_limit")]
     pub limit: usize,
     #[serde(default)]
@@ -178,12 +190,12 @@ pub fn note_list(vault: &zkb_storage::Vault, args: NoteListArgs) -> Result<NoteL
         tag: args.tag,
         ..Default::default()
     };
-    let resp = NoteService::new(vault).list(
-        filter,
-        zkb_storage::db::SortOrder::UpdatedDesc,
-        args.limit,
-        args.offset,
-    )?;
+    let sort = match args.sort {
+        NoteSort::Updated => SortOrder::UpdatedDesc,
+        NoteSort::Created => SortOrder::CreatedDesc,
+        NoteSort::Title => SortOrder::TitleAsc,
+    };
+    let resp = NoteService::new(vault).list(filter, sort, args.limit, args.offset)?;
     Ok(NoteListOutput {
         notes: resp.notes,
         total: resp.total,
@@ -200,5 +212,50 @@ fn parse_note_type(s: &str) -> Result<NoteType> {
             "unknown note_type: {}",
             other
         )))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{NoteCreateArgs, note_create, note_list};
+    use zkb_storage::{Vault, VaultConfig};
+
+    #[test]
+    fn note_list_sort_orders() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let vault = Vault::init(dir.path(), VaultConfig::default())?;
+
+        // Fix the timestamps so the three orders differ even on coarse clocks.
+        for (title, created, updated) in [("Bravo", 1, 6), ("Alpha", 2, 4), ("Charlie", 3, 5)] {
+            let note = note_create(
+                &vault,
+                NoteCreateArgs {
+                    title: title.into(),
+                    content: title.into(),
+                    ..Default::default()
+                },
+            )?;
+            vault.db().conn().execute(
+                "UPDATE notes SET created_at = ?1, updated_at = ?2 WHERE id = ?3",
+                [
+                    format!("2026-01-{created:02}T00:00:00Z"),
+                    format!("2026-01-{updated:02}T00:00:00Z"),
+                    note.id,
+                ],
+            )?;
+        }
+
+        for (input, expected) in [
+            (r#"{"sort":"title"}"#, ["Alpha", "Bravo", "Charlie"]),
+            (r#"{"sort":"created"}"#, ["Charlie", "Alpha", "Bravo"]),
+            (r#"{"sort":"updated"}"#, ["Bravo", "Charlie", "Alpha"]),
+            ("{}", ["Bravo", "Charlie", "Alpha"]),
+        ] {
+            let args = serde_json::from_str(input)?;
+            let result = note_list(&vault, args)?;
+            let titles: Vec<_> = result.notes.iter().map(|n| n.title.as_str()).collect();
+            assert_eq!(titles, expected, "{input}");
+        }
+        Ok(())
     }
 }

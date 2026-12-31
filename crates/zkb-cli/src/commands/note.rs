@@ -13,7 +13,7 @@ use zkb_lib::actions::{
 };
 use zkb_lib::zkb_storage::Vault;
 
-use crate::cli::NoteCommands;
+use crate::cli::{NoteCommands, NoteSort};
 use crate::output::{HumanOutput, Output};
 
 pub fn run(vault: &Vault, action: NoteCommands, output: &Output) -> Result<()> {
@@ -149,17 +149,20 @@ pub fn run(vault: &Vault, action: NoteCommands, output: &Output) -> Result<()> {
         NoteCommands::List {
             note_type,
             tag,
-            sort: _sort,
+            sort,
             limit,
             offset,
         } => {
-            // Note: action layer applies a single sort order today (UpdatedDesc).
-            // CLI-only sort variants stay TODO; common case covered.
             let result = actions::note_list(
                 vault,
                 NoteListArgs {
                     note_type,
                     tag,
+                    sort: match sort {
+                        NoteSort::Updated => actions::note::NoteSort::Updated,
+                        NoteSort::Created => actions::note::NoteSort::Created,
+                        NoteSort::Title => actions::note::NoteSort::Title,
+                    },
                     limit,
                     offset,
                 },

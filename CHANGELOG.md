@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Minimum supported Rust version is now 1.89 (required by rusqlite 0.41+)
 
+### Fixed
+- `zkb note list --sort` now honours `title`, `created` and `updated` instead of always sorting by last update (#7).
+
 ## [0.1.7] - 2026-05-07
 
 ### Fixed
