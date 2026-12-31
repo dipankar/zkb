@@ -71,6 +71,9 @@ nav:
     - health: cli/health.md
     - synthesize: cli/synthesize.md
     - backup: cli/backup.md
+    - git: cli/git.md
+    - sync-mirror: cli/sync-mirror.md
+    - skill & install-skill: cli/skill.md
     - promote: cli/promote.md
     - metrics: cli/metrics.md
     - retrieve: cli/retrieve.md

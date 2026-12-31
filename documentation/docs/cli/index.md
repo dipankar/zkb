@@ -57,6 +57,8 @@ These options apply to all commands:
 | [attach](attach.md) | Attachment operations (upload, download, list, delete) |
 | [daily](server.md#daily) | Daily note operations |
 | [import](server.md#import) | Import notes from a directory |
+| [git](git.md) | Check Git status, reconcile changed notes, and configure `.gitignore` |
+| [sync-mirror](sync-mirror.md) | Compare and reconcile Markdown files with SQLite |
 
 ### Server & Infrastructure
 
@@ -68,6 +70,8 @@ These options apply to all commands:
 | [health](health.md) | Check knowledge base health |
 | [tenant](tenant.md) | Tenant management (create, list, info, delete) |
 | [backup](backup.md) | Backup and restore (create, restore, list) |
+| [skill](skill.md) | Inspect and manage the embedded Claude Code skill |
+| [install-skill](skill.md#install-skill) | Shortcut for `zkb skill install` |
 
 ## Environment Variables
 

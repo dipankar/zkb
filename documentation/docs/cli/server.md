@@ -60,52 +60,36 @@ See the [API Reference](../api/index.md) for complete endpoint documentation.
 
 ---
 
-## mcp {#mcp}
+## mcp
 
-Start the MCP (Model Context Protocol) server for integration with AI assistants and tools.
+Start the Model Context Protocol (MCP) server over stdio.
 
 ### Synopsis
 
 ```bash
-zkb mcp [OPTIONS]
+zkb mcp [--root <PATH>]
 ```
 
 ### Options
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| `--transport <TYPE>` | Transport type: `stdio`, `sse` | `stdio` |
-| `-p, --port <PORT>` | Port for SSE transport | 3848 |
-
-### Description
-
-The MCP server exposes zkb functionality through the Model Context Protocol, allowing AI assistants (such as Claude) to interact with your knowledge base directly. It provides tools for creating notes, searching, managing links, and more.
+| `--root <PATH>` | Root directory for the tenant registry | `~/.zkb/` |
 
 ### Examples
 
 ```bash
-# Start MCP server with stdio transport (default)
+# Use the default tenant registry
 zkb mcp
 
-# Start MCP server with SSE transport
-zkb mcp --transport sse
-
-# SSE on custom port
-zkb mcp --transport sse --port 9000
+# Use a different tenant registry
+zkb mcp --root ./my-registry
 ```
 
-### Output (stdio)
+### Output
 
-The MCP server communicates via stdin/stdout using JSON-RPC. No human-readable output is produced.
-
-### Output (SSE)
-
-```
-Starting zkb MCP server (SSE)...
-Listening on http://127.0.0.1:3848/sse
-
-Press Ctrl+C to stop
-```
+The server reads JSON-RPC requests from stdin and writes responses to stdout.
+See the [MCP server reference](mcp.md) for the available tools.
 
 ### Integration
 
